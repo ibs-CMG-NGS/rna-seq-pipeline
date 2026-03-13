@@ -430,9 +430,25 @@ class PipelineAgent:
                 }
             },
             {
+                "name": "verify_checksums",
+                "description": (
+                    "FASTQ 파일 MD5 체크섬 검증. data_dir에서 md5sum.txt 등 자동 탐색. "
+                    "파일 손상/전송 오류 확인. setup_and_validate에서 자동 호출되므로 별도 호출은 명시적 검증 요청 시. "
+                    "트리거: 'MD5 검증해줘', '파일 무결성 확인해줘', '체크섬 확인해줘', '파일 손상 확인'"
+                ),
+                "parameters": {
+                    "type": "object",
+                    "properties": {
+                        "data_dir": {"type": "string", "description": "FASTQ 파일이 있는 디렉토리 (config의 data_dir)"},
+                        "md5_file": {"type": "string", "description": "MD5 파일 경로 (생략 시 data_dir에서 자동 탐색)"}
+                    },
+                    "required": []
+                }
+            },
+            {
                 "name": "setup_and_validate",
                 "description": (
-                    "FASTQ 감지 + 샘플시트 생성 + 라이브러리 검증을 한 번에 실행. "
+                    "MD5 검증 + FASTQ 감지 + 샘플시트 생성 + 라이브러리 검증을 한 번에 실행. "
                     "새 프로젝트 시작 시 가장 먼저 호출할 것. "
                     "트리거: '프로젝트 설정해줘', '한번에 설정해줘', 'setup', '설정부터 해줘', "
                     "'처음부터 설정', '자동 설정'"
@@ -1152,6 +1168,25 @@ class PipelineAgent:
             except Exception as e:
                 return {"status": "error", "message": str(e)}
 
+        elif tool_name == "verify_checksums":
+            try:
+                from scripts.utils.pipeline_tools import verify_checksums
+                # data_dir: from argument, or resolve from current config's data_dir
+                data_dir = arguments.get("data_dir")
+                if not data_dir and self.current_config:
+                    import yaml as _yaml
+                    with open(self.current_config) as _f:
+                        _cfg = _yaml.safe_load(_f)
+                    data_dir = _cfg.get("data_dir", "")
+                if not data_dir:
+                    return {"status": "error", "message": "data_dir을 지정하거나 프로젝트 config를 먼저 설정하세요."}
+                return verify_checksums(
+                    data_dir=data_dir,
+                    md5_file=arguments.get("md5_file"),
+                )
+            except Exception as e:
+                return {"status": "error", "message": str(e)}
+
         elif tool_name == "setup_and_validate":
             try:
                 from scripts.utils.pipeline_tools import setup_and_validate
@@ -1558,7 +1593,14 @@ Examples (Project Switching — 현재 세션을 초기화하고 새 프로젝�
   TOOL_CALL: {{"name": "switch_project", "parameters": {{"new_config": "config/projects/mouse-monSTIM-2026.yaml"}}}}
 - switch_project 후에는 자동으로 현재 config가 비워지므로, 사용자에게 새 프로젝트 config 경로 또는 'setup' 실행을 안내할 것.
 
-Examples (One-shot Setup — FASTQ 감지 + 샘플시트 + 라이브러리 검증 한번에):
+Examples (Checksum Verification):
+- User: "MD5 검증해줘", "파일 무결성 확인해줘", "체크섬 확인해줘", "파일 손상 확인" →
+  TOOL_CALL: {{"name": "verify_checksums", "parameters": {{}}}}
+- User: "/data/raw/ MD5 검증해줘" →
+  TOOL_CALL: {{"name": "verify_checksums", "parameters": {{"data_dir": "/data/raw"}}}}
+- NOTE: setup_and_validate 내에서 자동 호출되므로 별도 요청 없으면 생략 가능
+
+Examples (One-shot Setup — MD5 검증 + FASTQ 감지 + 샘플시트 + 라이브러리 검증 한번에):
 - User: "프로젝트 설정해줘", "한번에 설정해줘", "setup", "설정부터 해줘", "처음부터 설정", "자동 설정" →
   TOOL_CALL: {{"name": "setup_and_validate", "parameters": {{"config_file": "{cfg}"}}}}
 - User: "nMonTg4 샘플로 설정해줘" →

@@ -3059,6 +3059,188 @@ def check_analysis_readiness(de_config_file: str) -> Dict[str, Any]:
         return {"status": "error", "message": f"check_analysis_readiness failed: {e}"}
 
 
+def verify_checksums(
+    data_dir: str,
+    md5_file: Optional[str] = None,
+) -> Dict[str, Any]:
+    """
+    Verify FASTQ file integrity using MD5 checksums.
+
+    Searches data_dir for common checksum file names if md5_file is not given:
+      md5sum.txt, MD5.txt, checksums.txt, checksum.txt, md5.txt, *.md5
+
+    Supported formats:
+      - Standard (md5sum):  <hash>  <filename>  or  <hash> *<filename>
+      - BSD (macOS):        MD5 (<filename>) = <hash>
+
+    Paths in the md5 file may be bare filenames, relative, or absolute.
+    Verification runs via `md5sum -c` from data_dir for speed; falls back
+    to Python hashlib if md5sum is unavailable.
+
+    Returns:
+        {
+            "status": "pass"|"fail"|"not_found"|"error",
+            "md5_file": str | None,
+            "total_files": int,
+            "passed": int,
+            "failed": int,
+            "failed_files": [str, ...],
+            "missing_files": [str, ...],
+            "summary": str,
+        }
+    """
+    import hashlib as _hashlib
+    import shutil as _shutil
+
+    data_path = Path(data_dir)
+    if not data_path.exists():
+        return {"status": "error", "message": f"data_dir not found: {data_dir}"}
+
+    # ── Locate md5 file ───────────────────────────────────────────────────
+    if md5_file:
+        md5_path = Path(md5_file)
+        if not md5_path.is_absolute():
+            md5_path = data_path / md5_file
+        if not md5_path.exists():
+            return {"status": "error", "message": f"md5 file not found: {md5_file}"}
+    else:
+        candidates = ["md5sum.txt", "MD5.txt", "checksums.txt", "checksum.txt", "md5.txt"]
+        md5_path = None
+        for name in candidates:
+            p = data_path / name
+            if p.exists():
+                md5_path = p
+                break
+        if md5_path is None:
+            # Try *.md5 glob
+            md5_globs = list(data_path.glob("*.md5"))
+            if md5_globs:
+                md5_path = md5_globs[0]
+        if md5_path is None:
+            return {
+                "status": "not_found",
+                "md5_file": None,
+                "total_files": 0,
+                "passed": 0,
+                "failed": 0,
+                "failed_files": [],
+                "missing_files": [],
+                "summary": f"⚠️  MD5 체크섬 파일 없음 ({data_dir}) — 무결성 미검증",
+            }
+
+    # ── Parse md5 file ────────────────────────────────────────────────────
+    entries: List[tuple] = []   # [(expected_hash, filepath)]
+    raw_text = md5_path.read_text(errors="ignore")
+    for line in raw_text.splitlines():
+        line = line.strip()
+        if not line or line.startswith("#"):
+            continue
+        # BSD: MD5 (filename) = hash
+        bsd = re.match(r'^MD5\s*\((.+)\)\s*=\s*([0-9a-fA-F]{32})$', line)
+        if bsd:
+            fname, chk = bsd.group(1), bsd.group(2).lower()
+        else:
+            # Standard: hash  filename  (one or two spaces, optional * prefix)
+            parts = line.split(None, 1)
+            if len(parts) == 2 and re.match(r'^[0-9a-fA-F]{32}$', parts[0]):
+                chk = parts[0].lower()
+                fname = parts[1].lstrip("*").strip()
+            else:
+                continue
+        # Resolve to absolute path
+        fpath = Path(fname)
+        if not fpath.is_absolute():
+            fpath = data_path / fpath
+        entries.append((chk, fpath))
+
+    if not entries:
+        return {
+            "status": "error",
+            "message": f"md5 file parsed 0 entries: {md5_path}",
+            "md5_file": str(md5_path),
+        }
+
+    # ── Verify ────────────────────────────────────────────────────────────
+    failed_files: List[str] = []
+    missing_files: List[str] = []
+    passed = 0
+
+    # Try fast path: md5sum -c (rewrites a temp file from cwd)
+    use_cmd = bool(_shutil.which("md5sum"))
+
+    if use_cmd:
+        # Write a temp md5 file with paths relative to data_dir
+        import tempfile as _tempfile
+        tmp_lines = []
+        for chk, fpath in entries:
+            try:
+                rel = fpath.relative_to(data_path)
+                tmp_lines.append(f"{chk}  {rel}")
+            except ValueError:
+                tmp_lines.append(f"{chk}  {fpath}")
+
+        with _tempfile.NamedTemporaryFile(
+            mode="w", suffix=".md5", dir=str(data_path), delete=False
+        ) as tf:
+            tf.write("\n".join(tmp_lines) + "\n")
+            tmp_path = tf.name
+
+        try:
+            result = subprocess.run(
+                ["md5sum", "--check", "--quiet", tmp_path],
+                capture_output=True, text=True, cwd=str(data_path)
+            )
+            # md5sum --quiet prints only failures: "filename: FAILED"
+            for line in result.stdout.splitlines():
+                line = line.strip()
+                if line.endswith(": FAILED"):
+                    failed_files.append(line[: -len(": FAILED")])
+                elif line.endswith(": FAILED open or read"):
+                    missing_files.append(line[: -len(": FAILED open or read")])
+            passed = len(entries) - len(failed_files) - len(missing_files)
+        finally:
+            Path(tmp_path).unlink(missing_ok=True)
+    else:
+        # Fallback: Python hashlib (slower, streaming 64 KB chunks)
+        for expected_hash, fpath in entries:
+            if not fpath.exists():
+                missing_files.append(str(fpath.name))
+                continue
+            h = _hashlib.md5()
+            with open(fpath, "rb") as fh:
+                for chunk in iter(lambda: fh.read(65536), b""):
+                    h.update(chunk)
+            if h.hexdigest() == expected_hash:
+                passed += 1
+            else:
+                failed_files.append(str(fpath.name))
+
+    total = len(entries)
+    status = "pass" if (not failed_files and not missing_files) else "fail"
+
+    if status == "pass":
+        summary = f"✅ MD5 검증 완료: {total}개 파일 모두 일치"
+    else:
+        parts = []
+        if failed_files:
+            parts.append(f"불일치 {len(failed_files)}개: {', '.join(failed_files[:5])}")
+        if missing_files:
+            parts.append(f"파일 없음 {len(missing_files)}개: {', '.join(missing_files[:5])}")
+        summary = f"❌ MD5 검증 실패: {'; '.join(parts)}"
+
+    return {
+        "status": status,
+        "md5_file": str(md5_path),
+        "total_files": total,
+        "passed": passed,
+        "failed": len(failed_files),
+        "missing": len(missing_files),
+        "failed_files": failed_files,
+        "missing_files": missing_files,
+        "summary": summary,
+    }
+
+
 def setup_and_validate(
     config_file: str,
     sample_id: Optional[str] = None,
@@ -3066,9 +3248,11 @@ def setup_and_validate(
     cores: int = 8,
 ) -> Dict[str, Any]:
     """
-    Combined pre-flight setup: detect FASTQs, create sample sheet, validate library type.
+    Combined pre-flight setup: verify checksums, detect FASTQs, create sample sheet,
+    validate library type.
 
     Steps:
+    0. verify_checksums(data_dir) — if md5 file present; warning if absent
     1. Read config to get data_dir, project_id, sample_sheet path
     2. detect_fastq_files(data_dir)
     3. create_sample_sheet(project_id, data_dir, output_path=sample_sheet)
@@ -3077,10 +3261,11 @@ def setup_and_validate(
     Returns:
         {
             "status": "success"|"warning"|"error",
-            "fastq_detection": {...},   # detect_fastq_files result
-            "sample_sheet": {...},      # create_sample_sheet result
-            "library_validation": {...},# validate_library_type result
-            "summary": str,             # human-readable summary
+            "checksum_verification": {...},  # verify_checksums result
+            "fastq_detection": {...},        # detect_fastq_files result
+            "sample_sheet": {...},           # create_sample_sheet result
+            "library_validation": {...},     # validate_library_type result
+            "summary": str,                  # human-readable summary
         }
     """
     try:
@@ -3100,6 +3285,9 @@ def setup_and_validate(
         if not Path(sample_sheet_path).is_absolute():
             pipeline_root = cfg_path.parent.parent.parent  # config/projects/ → root
             sample_sheet_path = str(pipeline_root / sample_sheet_path)
+
+        # ── Step 0: Checksum verification (optional — if md5 file present) ──
+        chk_result = verify_checksums(data_dir)
 
         # ── Step 1: Detect FASTQs ────────────────────────────────────────────
         fq_result = detect_fastq_files(data_dir)
@@ -3125,6 +3313,17 @@ def setup_and_validate(
 
         # ── Build summary ────────────────────────────────────────────────────
         lines = []
+
+        # Checksum summary
+        chk_status = chk_result.get("status")
+        if chk_status == "not_found":
+            lines.append(f"[MD5] ⚠️  체크섬 파일 없음 — 무결성 미검증")
+        elif chk_status == "pass":
+            lines.append(f"[MD5] ✅ {chk_result.get('total_files', 0)}개 파일 검증 완료")
+        elif chk_status == "fail":
+            lines.append(f"[MD5] ❌ 검증 실패 — {chk_result.get('summary', '')}")
+        elif chk_status == "error":
+            lines.append(f"[MD5] 오류: {chk_result.get('message', '알 수 없음')}")
 
         # FASTQ detection summary
         if fq_result.get("status") == "success":
@@ -3171,7 +3370,9 @@ def setup_and_validate(
             lines.append(f"[라이브러리 검증] 오류: {lib_result.get('message', '알 수 없음')}")
 
         # Overall status
-        statuses = [fq_result.get("status"), ss_result.get("status"), lib_result.get("status")]
+        chk_s = chk_result.get("status")
+        chk_mapped = "error" if chk_s == "fail" else ("success" if chk_s == "pass" else "warning")
+        statuses = [chk_mapped, fq_result.get("status"), ss_result.get("status"), lib_result.get("status")]
         if any(s == "error" for s in statuses):
             overall = "warning"  # partial failure — don't block everything
         elif any(s == "warning" for s in statuses):
@@ -3181,6 +3382,7 @@ def setup_and_validate(
 
         return {
             "status": overall,
+            "checksum_verification": chk_result,
             "fastq_detection": fq_result,
             "sample_sheet": ss_result,
             "library_validation": lib_result,
