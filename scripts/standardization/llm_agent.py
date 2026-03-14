@@ -374,24 +374,24 @@ class PipelineAgent:
             },
             {
                 "name": "detect_fastq_files",
-                "description": "Scan directory and detect FASTQ files, determine read type and sample count",
+                "description": "Scan directory and detect FASTQ files, determine read type and sample count. If data_dir is omitted, auto-resolves from current project config.",
                 "parameters": {
                     "type": "object",
                     "properties": {
-                        "data_dir": {"type": "string", "description": "Directory to scan for FASTQ files"}
+                        "data_dir": {"type": "string", "description": "Directory to scan for FASTQ files. Omit to use data_dir from current config."}
                     },
-                    "required": ["data_dir"]
+                    "required": []
                 }
             },
             {
                 "name": "validate_input_data",
-                "description": "Pre-flight validation before pipeline execution (disk space, reference genome, etc.)",
+                "description": "Pre-flight validation before pipeline execution (disk space, reference genome, etc.). config_file auto-resolved from session if omitted.",
                 "parameters": {
                     "type": "object",
                     "properties": {
-                        "config_file": {"type": "string", "description": "Path to config.yaml file"}
+                        "config_file": {"type": "string", "description": "Path to config.yaml file. Omit to use current session config."}
                     },
-                    "required": ["config_file"]
+                    "required": []
                 }
             },
             {
@@ -405,7 +405,7 @@ class PipelineAgent:
                         "dry_run": {"type": "boolean", "description": "false=actually run pipeline, true=preview only. Default false when user says run/execute/start.", "default": False},
                         "background": {"type": "boolean", "description": "true=launch in background and return immediately (default for real runs); false=block until complete (used by batch runner). Always true when dry_run=false.", "default": True}
                     },
-                    "required": ["config_file"]
+                    "required": []
                 }
             },
             {
@@ -422,11 +422,11 @@ class PipelineAgent:
                     "type": "object",
                     "properties": {
                         "config_file": {"type": "string", "description": "Path to config.yaml"},
-                        "sample_id": {"type": "string", "description": "Sample ID to use for validation (default: first sample in sheet)"},
+                        "sample_id": {"type": "string", "description": "Specific sample ID to validate (e.g. 'Ctrl_1'). OMIT this parameter to auto-use the first sample in the sheet — do NOT pass 'first_sample' or any placeholder string."},
                         "n_reads": {"type": "integer", "description": "Number of reads to subset for validation (default 500000)", "default": 500000},
                         "cores": {"type": "integer", "description": "Threads for STAR alignment (default 8)", "default": 8}
                     },
-                    "required": ["config_file"]
+                    "required": []
                 }
             },
             {
@@ -440,7 +440,8 @@ class PipelineAgent:
                     "type": "object",
                     "properties": {
                         "data_dir": {"type": "string", "description": "FASTQ 파일이 있는 디렉토리 (config의 data_dir)"},
-                        "md5_file": {"type": "string", "description": "MD5 파일 경로 (생략 시 data_dir에서 자동 탐색)"}
+                        "md5_file": {"type": "string", "description": "MD5 파일 경로 (생략 시 data_dir에서 자동 탐색)"},
+                        "report_file": {"type": "string", "description": "결과 리포트 저장 경로 (생략 시 MD5 파일 옆에 자동 저장, 'none'으로 저장 안함)"}
                     },
                     "required": []
                 }
@@ -457,11 +458,11 @@ class PipelineAgent:
                     "type": "object",
                     "properties": {
                         "config_file": {"type": "string", "description": "Path to config.yaml"},
-                        "sample_id": {"type": "string", "description": "Sample ID for library validation (default: first sample)"},
+                        "sample_id": {"type": "string", "description": "Specific sample ID for library validation. OMIT to auto-use first sample — do NOT pass 'first_sample' or any placeholder."},
                         "n_reads": {"type": "integer", "description": "Reads to subset for validation (default 500000)", "default": 500000},
                         "cores": {"type": "integer", "description": "Threads for STAR (default 8)", "default": 8}
                     },
-                    "required": ["config_file"]
+                    "required": []
                 }
             },
             # Phase 8B tools
@@ -473,7 +474,7 @@ class PipelineAgent:
                     "properties": {
                         "config_file": {"type": "string", "description": "Path to config.yaml — project_id and results_dir are read from it automatically"}
                     },
-                    "required": ["config_file"]
+                    "required": []
                 }
             },
             {
@@ -492,7 +493,7 @@ class PipelineAgent:
                         "output_path": {"type": "string", "description": "Output TSV path (optional)"},
                         "overwrite": {"type": "boolean", "description": "If false (default), skip regeneration when TSV already exists to preserve manual condition edits. Set true only when user explicitly wants to regenerate.", "default": False}
                     },
-                    "required": ["project_id", "data_dir"]
+                    "required": []
                 }
             },
             {
@@ -504,7 +505,7 @@ class PipelineAgent:
                         "config_file": {"type": "string", "description": "Path to config.yaml"},
                         "cores": {"type": "integer", "description": "Number of cores to use", "default": 8}
                     },
-                    "required": ["config_file"]
+                    "required": []
                 }
             },
             # DE analysis bridge
@@ -543,7 +544,7 @@ class PipelineAgent:
                             "description": "Sample IDs to exclude from counts matrix and metadata (e.g. failed QC samples)."
                         }
                     },
-                    "required": ["config_file", "de_pipeline_dir"]
+                    "required": []
                 }
             },
             # Phase 8C: Project/Pipeline information reading tools
@@ -555,7 +556,7 @@ class PipelineAgent:
                     "properties": {
                         "config_file": {"type": "string", "description": "Path to config.yaml"}
                     },
-                    "required": ["config_file"]
+                    "required": []
                 }
             },
             {
@@ -566,7 +567,7 @@ class PipelineAgent:
                     "properties": {
                         "config_file": {"type": "string", "description": "Path to config.yaml (sample_sheet path is read from it)"}
                     },
-                    "required": ["config_file"]
+                    "required": []
                 }
             },
             {
@@ -577,7 +578,7 @@ class PipelineAgent:
                     "properties": {
                         "config_file": {"type": "string", "description": "Path to config.yaml"}
                     },
-                    "required": ["config_file"]
+                    "required": []
                 }
             },
             {
@@ -590,7 +591,7 @@ class PipelineAgent:
                         "genes": {"type": "array", "items": {"type": "string"}, "description": "Specific gene IDs/names to look up (optional)"},
                         "top_n": {"type": "integer", "description": "Return top N most variable genes if genes not specified", "default": 20}
                     },
-                    "required": ["config_file"]
+                    "required": []
                 }
             },
             {
@@ -604,7 +605,7 @@ class PipelineAgent:
                         "sample_id": {"type": "string", "description": "Specific sample ID (optional)"},
                         "tail_lines": {"type": "integer", "description": "Number of tail lines per log", "default": 50}
                     },
-                    "required": ["config_file"]
+                    "required": []
                 }
             },
             {
@@ -871,10 +872,17 @@ class PipelineAgent:
     def _execute_tool(self, tool_name: str, arguments: Dict) -> Any:
         """Execute a tool and return results."""
         
-        # Auto-resolve config_file for all tools that use it
-        if 'config_file' in arguments or tool_name in (
-            'validate_input_data', 'run_pipeline', 'estimate_resources'
-        ):
+        # Auto-resolve config_file for all tools that use it.
+        # Also triggered when config_file is absent (LLM skipped it) so session
+        # value is injected before the handler runs.
+        _CONFIG_FILE_TOOLS = {
+            'validate_input_data', 'run_pipeline', 'estimate_resources',
+            'validate_library_type', 'setup_and_validate', 'monitor_pipeline',
+            'read_project_config', 'read_sample_sheet', 'read_qc_results',
+            'read_counts', 'read_pipeline_logs', 'run_bridge',
+            'create_sample_sheet',
+        }
+        if 'config_file' in arguments or tool_name in _CONFIG_FILE_TOOLS:
             arguments = self._resolve_config_file(arguments)
         
         if tool_name == "switch_project":
@@ -1138,10 +1146,19 @@ class PipelineAgent:
         elif tool_name == "detect_fastq_files":
             try:
                 from scripts.utils.pipeline_tools import detect_fastq_files
-                result = detect_fastq_files(arguments['data_dir'])
+                data_dir = arguments.get("data_dir")
+                # Auto-resolve from current config if not provided
+                if not data_dir and self.current_config:
+                    import yaml as _yaml
+                    with open(self.current_config) as _f:
+                        _cfg = _yaml.safe_load(_f)
+                    data_dir = _cfg.get("data_dir", "")
+                if not data_dir:
+                    return {"status": "error", "message": "data_dir을 지정하거나 프로젝트 config를 먼저 설정하세요."}
+                result = detect_fastq_files(data_dir)
                 # Remember the data_dir for subsequent create_project_config calls
                 if result.get('status') != 'error':
-                    self.current_data_dir = arguments['data_dir']
+                    self.current_data_dir = data_dir
                     self._save_session()
                 return result
             except Exception as e:
@@ -1150,7 +1167,10 @@ class PipelineAgent:
         elif tool_name == "validate_input_data":
             try:
                 from scripts.utils.pipeline_tools import validate_input_data
-                result = validate_input_data(arguments['config_file'])
+                cfg = arguments.get("config_file") or self.current_config
+                if not cfg:
+                    return {"status": "error", "message": "config_file을 지정하거나 프로젝트 config를 먼저 설정하세요."}
+                result = validate_input_data(cfg)
                 return result
             except Exception as e:
                 return {"status": "error", "message": str(e)}
@@ -1159,11 +1179,16 @@ class PipelineAgent:
             try:
                 from scripts.utils.pipeline_tools import validate_library_type
                 cfg_resolved = self._resolve_config_file(arguments)
+                # Filter out placeholder sample_id values that LLMs sometimes hallucinate
+                _SAMPLE_PLACEHOLDERS = {'first_sample', 'first', 'default', 'none', 'null', '', 'sample_id'}
+                sample_id = arguments.get('sample_id')
+                if str(sample_id).lower() in _SAMPLE_PLACEHOLDERS:
+                    sample_id = None
                 return validate_library_type(
-                    config_file=cfg_resolved.get('config_file') or arguments['config_file'],
+                    config_file=cfg_resolved.get('config_file') or arguments.get('config_file') or self.current_config,
                     n_reads=arguments.get('n_reads', 500_000),
                     cores=arguments.get('cores', 8),
-                    sample_id=arguments.get('sample_id'),
+                    sample_id=sample_id,
                 )
             except Exception as e:
                 return {"status": "error", "message": str(e)}
@@ -1171,8 +1196,16 @@ class PipelineAgent:
         elif tool_name == "verify_checksums":
             try:
                 from scripts.utils.pipeline_tools import verify_checksums
-                # data_dir: from argument, or resolve from current config's data_dir
-                data_dir = arguments.get("data_dir")
+                import os as _os
+                md5_file = arguments.get("md5_file")
+                # When md5_file is given, always derive data_dir from its parent directory.
+                # LLM often fills data_dir from session context (wrong level);
+                # md5 relative paths are always relative to the md5_file's own directory.
+                if md5_file:
+                    data_dir = str(_os.path.dirname(_os.path.abspath(md5_file)))
+                else:
+                    data_dir = arguments.get("data_dir")
+                # Fallback: resolve from current config's data_dir
                 if not data_dir and self.current_config:
                     import yaml as _yaml
                     with open(self.current_config) as _f:
@@ -1182,7 +1215,8 @@ class PipelineAgent:
                     return {"status": "error", "message": "data_dir을 지정하거나 프로젝트 config를 먼저 설정하세요."}
                 return verify_checksums(
                     data_dir=data_dir,
-                    md5_file=arguments.get("md5_file"),
+                    md5_file=md5_file,
+                    report_file=arguments.get("report_file"),
                 )
             except Exception as e:
                 return {"status": "error", "message": str(e)}
@@ -1191,11 +1225,15 @@ class PipelineAgent:
             try:
                 from scripts.utils.pipeline_tools import setup_and_validate
                 cfg_resolved = self._resolve_config_file(arguments)
+                _SAMPLE_PLACEHOLDERS = {'first_sample', 'first', 'default', 'none', 'null', '', 'sample_id'}
+                sample_id = arguments.get('sample_id')
+                if str(sample_id).lower() in _SAMPLE_PLACEHOLDERS:
+                    sample_id = None
                 return setup_and_validate(
-                    config_file=cfg_resolved.get('config_file') or arguments['config_file'],
+                    config_file=cfg_resolved.get('config_file') or arguments.get('config_file') or self.current_config,
                     n_reads=arguments.get('n_reads', 500_000),
                     cores=arguments.get('cores', 8),
-                    sample_id=arguments.get('sample_id'),
+                    sample_id=sample_id,
                 )
             except Exception as e:
                 return {"status": "error", "message": str(e)}
@@ -1204,7 +1242,7 @@ class PipelineAgent:
             try:
                 from scripts.utils.pipeline_tools import run_pipeline
                 result = run_pipeline(
-                    config_file=arguments['config_file'],
+                    config_file=arguments.get('config_file') or self.current_config,
                     cores=arguments.get('cores', 8),
                     dry_run=arguments.get('dry_run', True),
                     background=arguments.get('background', True),  # non-blocking by default for agent
@@ -1241,11 +1279,24 @@ class PipelineAgent:
         elif tool_name == "create_sample_sheet":
             try:
                 from scripts.utils.pipeline_tools import create_sample_sheet
+                project_id = arguments.get('project_id')
+                data_dir = arguments.get('data_dir')
+                output_path = arguments.get('output_path')
+                # Auto-resolve missing fields from current config
+                if (not project_id or not data_dir) and self.current_config:
+                    import yaml as _yaml
+                    with open(self.current_config) as _f:
+                        _cfg = _yaml.safe_load(_f)
+                    project_id = project_id or _cfg.get('project_id', '')
+                    data_dir = data_dir or _cfg.get('data_dir', '')
+                    output_path = output_path or _cfg.get('sample_sheet', '')
+                if not project_id or not data_dir:
+                    return {"status": "error", "message": "project_id와 data_dir을 지정하거나 프로젝트 config를 먼저 설정하세요."}
                 return create_sample_sheet(
-                    project_id=arguments['project_id'],
-                    data_dir=arguments['data_dir'],
+                    project_id=project_id,
+                    data_dir=data_dir,
                     conditions=arguments.get('conditions'),
-                    output_path=arguments.get('output_path'),
+                    output_path=output_path,
                     overwrite=arguments.get('overwrite', False),
                 )
             except Exception as e:
@@ -1254,8 +1305,11 @@ class PipelineAgent:
         elif tool_name == "estimate_resources":
             try:
                 from scripts.utils.pipeline_tools import estimate_resources
+                cfg = arguments.get('config_file') or self.current_config
+                if not cfg:
+                    return {"status": "error", "message": "config_file을 지정하거나 프로젝트 config를 먼저 설정하세요."}
                 return estimate_resources(
-                    config_file=arguments['config_file'],
+                    config_file=cfg,
                     cores=arguments.get('cores', 8),
                 )
             except Exception as e:
@@ -1267,8 +1321,8 @@ class PipelineAgent:
                 arguments = self._resolve_de_pipeline_dir(arguments)
                 from scripts.utils.pipeline_tools import run_bridge
                 result = run_bridge(
-                    config_file=arguments['config_file'],
-                    de_pipeline_dir=arguments['de_pipeline_dir'],
+                    config_file=arguments.get('config_file') or self.current_config,
+                    de_pipeline_dir=arguments.get('de_pipeline_dir') or self.current_de_pipeline_dir,
                     skip_de=arguments.get('skip_de', True),
                     dry_run=arguments.get('dry_run', False),
                     exclude_samples=arguments.get('exclude_samples', []),
@@ -1285,29 +1339,41 @@ class PipelineAgent:
         elif tool_name == "read_project_config":
             try:
                 from scripts.utils.pipeline_tools import read_project_config
-                return read_project_config(arguments['config_file'])
+                cfg = arguments.get('config_file') or self.current_config
+                if not cfg:
+                    return {"status": "error", "message": "config_file을 지정하거나 프로젝트 config를 먼저 설정하세요."}
+                return read_project_config(cfg)
             except Exception as e:
                 return {"status": "error", "message": str(e)}
 
         elif tool_name == "read_sample_sheet":
             try:
                 from scripts.utils.pipeline_tools import read_sample_sheet
-                return read_sample_sheet(arguments['config_file'])
+                cfg = arguments.get('config_file') or self.current_config
+                if not cfg:
+                    return {"status": "error", "message": "config_file을 지정하거나 프로젝트 config를 먼저 설정하세요."}
+                return read_sample_sheet(cfg)
             except Exception as e:
                 return {"status": "error", "message": str(e)}
 
         elif tool_name == "read_qc_results":
             try:
                 from scripts.utils.pipeline_tools import read_qc_results
-                return read_qc_results(arguments['config_file'])
+                cfg = arguments.get('config_file') or self.current_config
+                if not cfg:
+                    return {"status": "error", "message": "config_file을 지정하거나 프로젝트 config를 먼저 설정하세요."}
+                return read_qc_results(cfg)
             except Exception as e:
                 return {"status": "error", "message": str(e)}
 
         elif tool_name == "read_counts":
             try:
                 from scripts.utils.pipeline_tools import read_counts
+                cfg = arguments.get('config_file') or self.current_config
+                if not cfg:
+                    return {"status": "error", "message": "config_file을 지정하거나 프로젝트 config를 먼저 설정하세요."}
                 return read_counts(
-                    config_file=arguments['config_file'],
+                    config_file=cfg,
                     genes=arguments.get('genes'),
                     top_n=arguments.get('top_n', 20),
                 )
@@ -1317,8 +1383,11 @@ class PipelineAgent:
         elif tool_name == "read_pipeline_logs":
             try:
                 from scripts.utils.pipeline_tools import read_pipeline_logs
+                cfg = arguments.get('config_file') or self.current_config
+                if not cfg:
+                    return {"status": "error", "message": "config_file을 지정하거나 프로젝트 config를 먼저 설정하세요."}
                 return read_pipeline_logs(
-                    config_file=arguments['config_file'],
+                    config_file=cfg,
                     rule=arguments.get('rule'),
                     sample_id=arguments.get('sample_id'),
                     tail_lines=arguments.get('tail_lines', 50),
@@ -1598,6 +1667,8 @@ Examples (Checksum Verification):
   TOOL_CALL: {{"name": "verify_checksums", "parameters": {{}}}}
 - User: "/data/raw/ MD5 검증해줘" →
   TOOL_CALL: {{"name": "verify_checksums", "parameters": {{"data_dir": "/data/raw"}}}}
+- User: "/some/path/MD5.txt 로 체크섬 검증해줘", "/some/path/md5sum.txt 파일로 검증해줘" →
+  TOOL_CALL: {{"name": "verify_checksums", "parameters": {{"md5_file": "/some/path/MD5.txt"}}}}
 - NOTE: setup_and_validate 내에서 자동 호출되므로 별도 요청 없으면 생략 가능
 
 Examples (One-shot Setup — MD5 검증 + FASTQ 감지 + 샘플시트 + 라이브러리 검증 한번에):

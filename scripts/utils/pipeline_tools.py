@@ -3062,6 +3062,7 @@ def check_analysis_readiness(de_config_file: str) -> Dict[str, Any]:
 def verify_checksums(
     data_dir: str,
     md5_file: Optional[str] = None,
+    report_file: Optional[str] = None,
 ) -> Dict[str, Any]:
     """
     Verify FASTQ file integrity using MD5 checksums.
@@ -3077,6 +3078,10 @@ def verify_checksums(
     Verification runs via `md5sum -c` from data_dir for speed; falls back
     to Python hashlib if md5sum is unavailable.
 
+    A text report is always saved alongside the md5 file (or data_dir) with a
+    timestamp suffix, e.g. checksum_report_20260313_153000.txt.
+    Pass report_file="none" to suppress saving.
+
     Returns:
         {
             "status": "pass"|"fail"|"not_found"|"error",
@@ -3087,6 +3092,7 @@ def verify_checksums(
             "failed_files": [str, ...],
             "missing_files": [str, ...],
             "summary": str,
+            "report_file": str | None,
         }
     """
     import hashlib as _hashlib
@@ -3228,6 +3234,42 @@ def verify_checksums(
             parts.append(f"파일 없음 {len(missing_files)}개: {', '.join(missing_files[:5])}")
         summary = f"❌ MD5 검증 실패: {'; '.join(parts)}"
 
+    # ── Save report ───────────────────────────────────────────────────────
+    saved_report: Optional[str] = None
+    if report_file != "none":
+        import datetime as _dt
+        ts = _dt.datetime.now().strftime("%Y%m%d_%H%M%S")
+        if report_file:
+            rpt_path = Path(report_file)
+        else:
+            rpt_dir = md5_path.parent
+            rpt_path = rpt_dir / f"checksum_report_{ts}.txt"
+        try:
+            lines = [
+                f"MD5 Checksum Verification Report",
+                f"Generated : {_dt.datetime.now().strftime('%Y-%m-%d %H:%M:%S')}",
+                f"MD5 file  : {md5_path}",
+                f"Data dir  : {data_path}",
+                f"Status    : {status.upper()}",
+                f"Total     : {total}  |  Passed: {passed}  |  Failed: {len(failed_files)}  |  Missing: {len(missing_files)}",
+                "",
+            ]
+            if failed_files:
+                lines.append("=== FAILED (hash mismatch) ===")
+                lines.extend(f"  FAIL    {f}" for f in failed_files)
+                lines.append("")
+            if missing_files:
+                lines.append("=== MISSING (file not found) ===")
+                lines.extend(f"  MISSING {f}" for f in missing_files)
+                lines.append("")
+            if status == "pass":
+                lines.append("=== ALL FILES VERIFIED OK ===")
+                lines.extend(f"  OK      {chk}  {fpath.name}" for chk, fpath in entries)
+            rpt_path.write_text("\n".join(lines) + "\n")
+            saved_report = str(rpt_path)
+        except Exception as _e:
+            saved_report = f"report save failed: {_e}"
+
     return {
         "status": status,
         "md5_file": str(md5_path),
@@ -3238,6 +3280,7 @@ def verify_checksums(
         "failed_files": failed_files,
         "missing_files": missing_files,
         "summary": summary,
+        "report_file": saved_report,
     }
 
 
