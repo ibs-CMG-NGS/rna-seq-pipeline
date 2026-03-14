@@ -1591,7 +1591,8 @@ Keep this reasoning brief (1-2 sentences) — do NOT show the reasoning to the u
 CRITICAL TOOL ROUTING RULES (DO NOT VIOLATE):
 - "DE 결과", "차발현", "유전자 변화", "D1 결과", "발현량 변화", "DE 요약" → read_de_results_summary (de_config_file 생략 가능)
 - "QC 결과", "맵핑률", "샘플 통과" → get_project_status 또는 compare_conditions
-- "파이프라인 진행" → monitor_pipeline
+- "파이프라인 진행상황", "진행률", "얼마나 됐어", "지금 뭐 해" → monitor_pipeline
+- "분석 진행해줘", "진행해줘", "실행해줘", "돌려줘", "시작해줘" → run_pipeline (dry_run=false)
 - compare_conditions는 QC 지표 비교 전용. DE 결과에 절대 사용 금지.
 
 IMPORTANT:
@@ -1686,6 +1687,7 @@ Examples (Pipeline Execution):
 - User: "파이프라인 dry-run 해줘" → TOOL_CALL: {{"name": "run_pipeline", "parameters": {{"config_file": "{cfg}", "dry_run": true, "cores": 8}}}}
 - User: "16 cores로 실행해줘" → TOOL_CALL: {{"name": "run_pipeline", "parameters": {{"config_file": "{cfg}", "dry_run": false, "cores": 16, "background": true}}}}
 - User: "파이프라인 시작해줘" → TOOL_CALL: {{"name": "run_pipeline", "parameters": {{"config_file": "{cfg}", "dry_run": false, "cores": 8, "background": true}}}}
+- User: "분석 진행해줘", "진행해줘", "분석해줘" → TOOL_CALL: {{"name": "run_pipeline", "parameters": {{"config_file": "{cfg}", "dry_run": false, "cores": 8, "background": true}}}}
 - User: "8코어로 돌려줘" → TOOL_CALL: {{"name": "run_pipeline", "parameters": {{"config_file": "{cfg}", "dry_run": false, "cores": 8, "background": true}}}}
 - User: "리소스 확인해줘" → TOOL_CALL: {{"name": "estimate_resources", "parameters": {{"config_file": "{cfg}", "cores": 8}}}}
 
