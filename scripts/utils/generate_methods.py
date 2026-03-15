@@ -159,10 +159,27 @@ def build_methods_md(config: dict, versions: dict, qc_summary: dict,
     """Assemble the full Markdown document."""
 
     lines = []
-    def h(level, text): lines.append(f"{'#' * level} {text}\n")
-    def p(text=""): lines.append(f"{text}\n")
+    def h(level, text): lines.append(f"{'#' * level} {text}"); lines.append("")
+    def p(text=""): lines.append(text)
     def li(text): lines.append(f"- {text}")
     def blank(): lines.append("")
+
+    # Table builder: adds all rows as a contiguous block (no blank lines inside)
+    def table(header_row: list, rows: list):
+        """Emit a properly formatted Markdown table without inter-row blank lines."""
+        widths = [max(len(str(c)), 3) for c in header_row]
+        for row in rows:
+            for i, cell in enumerate(row):
+                if i < len(widths):
+                    widths[i] = max(widths[i], len(str(cell)))
+        def fmt_row(cells):
+            return "| " + " | ".join(str(c).ljust(widths[i]) for i, c in enumerate(cells)) + " |"
+        sep = "| " + " | ".join("-" * w for w in widths) + " |"
+        lines.append(fmt_row(header_row))
+        lines.append(sep)
+        for row in rows:
+            lines.append(fmt_row(row))
+        lines.append("")
 
     project_id   = config.get("project_id",    "PROJECT")
     project_name = config.get("project_name",  project_id)
@@ -204,15 +221,14 @@ def build_methods_md(config: dict, versions: dict, qc_summary: dict,
     if fqc_cfg.get("enabled", True):
         p("The following quality thresholds were applied for automated QC evaluation:")
         blank()
-        p("| Parameter | Threshold |")
-        p("|-----------|-----------|")
-        p(f"| Minimum total reads | {fqc_cfg.get('min_total_sequences', 5_000_000):,} |")
-        p(f"| Minimum Q30 rate | {fqc_cfg.get('min_q30_percentage', 75)}% |")
-        p(f"| Minimum median quality | Q{fqc_cfg.get('min_median_quality', 28)} |")
-        p(f"| Maximum adapter content (post-trim) | {fqc_cfg.get('max_adapter_trimmed', 1.0)}% |")
-        p(f"| Maximum N content | {fqc_cfg.get('max_n_content', 5.0)}% |")
-        p(f"| GC content range | {fqc_cfg.get('min_gc_content', 35)}–{fqc_cfg.get('max_gc_content', 65)}% |")
-        blank()
+        table(["Parameter", "Threshold"], [
+            ["Minimum total reads",               f"{fqc_cfg.get('min_total_sequences', 5_000_000):,}"],
+            ["Minimum Q30 rate",                  f"{fqc_cfg.get('min_q30_percentage', 75)}%"],
+            ["Minimum median quality",            f"Q{fqc_cfg.get('min_median_quality', 28)}"],
+            ["Maximum adapter content (post-trim)",f"{fqc_cfg.get('max_adapter_trimmed', 1.0)}%"],
+            ["Maximum N content",                 f"{fqc_cfg.get('max_n_content', 5.0)}%"],
+            ["GC content range",                  f"{fqc_cfg.get('min_gc_content', 35)}–{fqc_cfg.get('max_gc_content', 65)}%"],
+        ])
 
     # ── 2. Adapter Trimming ────────────────────────────────────────────────
     h(2, "2. Adapter Trimming")
@@ -226,14 +242,13 @@ def build_methods_md(config: dict, versions: dict, qc_summary: dict,
       f"**Cutadapt** (v{ca_ver}) [Martin 2011]. Paired-end reads were processed "
       f"simultaneously to preserve read pairing.")
     blank()
-    p("| Parameter | Value |")
-    p("|-----------|-------|")
-    p(f"| Adapter sequence (R1) | `{adapter_r1}` |")
-    p(f"| Adapter sequence (R2) | `{adapter_r2}` |")
-    p(f"| 3′ quality cutoff | Q{q_cut} |")
-    p(f"| Minimum read length | {min_len} bp |")
-    p(f"| Threads | {threads_ca} |")
-    blank()
+    table(["Parameter", "Value"], [
+        ["Adapter sequence (R1)", f"`{adapter_r1}`"],
+        ["Adapter sequence (R2)", f"`{adapter_r2}`"],
+        ["3′ quality cutoff",     f"Q{q_cut}"],
+        ["Minimum read length",   f"{min_len} bp"],
+        ["Threads",               str(threads_ca)],
+    ])
 
     # ── 3. Read Alignment ──────────────────────────────────────────────────
     h(2, "3. Read Alignment")
@@ -251,28 +266,28 @@ def build_methods_md(config: dict, versions: dict, qc_summary: dict,
     blank()
     p("**Key STAR parameters:**")
     blank()
-    p("| Parameter | Value | Description |")
-    p("|-----------|-------|-------------|")
-    p(f"| `--runThreadN` | {threads_st} | Alignment threads |")
-    p(f"| `--limitBAMsortRAM` | {sort_mem_gb} GB | BAM sort memory |")
-    # Parse any extra star_params
+    star_rows = [
+        ["`--runThreadN`",       str(threads_st),      "Alignment threads"],
+        ["`--limitBAMsortRAM`",  f"{sort_mem_gb} GB",  "BAM sort memory"],
+    ]
+    param_desc = {
+        "--outFilterMultimapNmax": "Max loci for multi-mapping reads",
+        "--alignSJoverhangMin":    "Min overhang for unannotated junctions",
+        "--alignSJDBoverhangMin":  "Min overhang for annotated junctions",
+    }
     if star_params:
-        param_pairs = star_params.strip().split()
+        tokens = star_params.strip().split()
         i = 0
-        while i < len(param_pairs):
-            key = param_pairs[i]
-            if i + 1 < len(param_pairs) and not param_pairs[i+1].startswith("--"):
-                val = param_pairs[i+1]
-                desc = {
-                    "--outFilterMultimapNmax": "Max loci for multi-mapping reads",
-                    "--alignSJoverhangMin":    "Min overhang for unannotated junctions",
-                    "--alignSJDBoverhangMin":  "Min overhang for annotated junctions",
-                }.get(key, "")
-                p(f"| `{key}` | {val} | {desc} |")
+        while i < len(tokens):
+            key = tokens[i]
+            if i + 1 < len(tokens) and not tokens[i+1].startswith("--"):
+                val  = tokens[i+1]
+                desc = param_desc.get(key, "")
+                star_rows.append([f"`{key}`", val, desc])
                 i += 2
             else:
                 i += 1
-    blank()
+    table(["Parameter", "Value", "Description"], star_rows)
     p(f"The genome index was generated from the {genome_build} genome FASTA and "
       f"GTF annotation prior to alignment. Chimeric read detection was disabled "
       f"(not applicable for standard poly-A RNA-seq).")
@@ -294,13 +309,6 @@ def build_methods_md(config: dict, versions: dict, qc_summary: dict,
       f"Reads were assigned to genomic features defined in the GTF annotation file "
       f"(`{annotation}`).")
     blank()
-    p("| Parameter | Value | Description |")
-    p("|-----------|-------|-------------|")
-    p(f"| Feature type (`-t`) | `{feat_type}` | Genomic feature for counting |")
-    p(f"| Attribute type (`-g`) | `{attr_type}` | Gene identifier attribute |")
-    p(f"| Strandedness (`-s`) | {strand_str} | Library strand protocol |")
-    p(f"| Threads (`-T`) | {threads_fc} | |")
-    # Parse extra featurecounts_params
     flag_desc = {
         "-p":  "Paired-end mode (count fragment, not read)",
         "-B":  "Only count read pairs with both ends aligned",
@@ -309,10 +317,15 @@ def build_methods_md(config: dict, versions: dict, qc_summary: dict,
         "-M":  "Include multi-mapping reads",
         "-O":  "Allow reads to overlap multiple features",
     }
+    fc_rows = [
+        ["Feature type (`-t`)",  f"`{feat_type}`",  "Genomic feature for counting"],
+        ["Attribute type (`-g`)", f"`{attr_type}`", "Gene identifier attribute"],
+        ["Strandedness (`-s`)",   strand_str,       "Library strand protocol"],
+        [f"Threads (`-T`)",       str(threads_fc),  ""],
+    ]
     for flag in fc_params.strip().split():
-        desc = flag_desc.get(flag, "")
-        p(f"| `{flag}` | — | {desc} |")
-    blank()
+        fc_rows.append([f"`{flag}`", "—", flag_desc.get(flag, "")])
+    table(["Parameter", "Value", "Description"], fc_rows)
 
     # ── 5. QC Metrics Summary ──────────────────────────────────────────────
     if qc_summary and "_n_samples" in qc_summary:
@@ -340,36 +353,29 @@ def build_methods_md(config: dict, versions: dict, qc_summary: dict,
             "featurecounts_multimapping_pct": ("Multi-mapping reads",               "%",  ""),
         }
 
-        p("| QC Metric | Mean ± SD | Range | Threshold |")
-        p("|-----------|-----------|-------|-----------|")
+        qc_rows = []
         for metric, (label, unit, threshold) in thresholds.items():
             if metric not in qc_summary:
                 continue
             m = qc_summary[metric]
-            mean_sd = fmt_mean_sd(m["mean"], m["sd"])
-            rng     = fmt_range(m["min"], m["max"])
-            p(f"| {label} | {mean_sd} | {rng} | {threshold} |")
-        blank()
+            qc_rows.append([label, fmt_mean_sd(m["mean"], m["sd"]),
+                            fmt_range(m["min"], m["max"]), threshold])
+        table(["QC Metric", "Mean ± SD", "Range", "Threshold"], qc_rows)
         p(f"*Metrics computed across {n_tot} samples. "
           f"Thresholds are defined in the project configuration file.*")
         blank()
 
     # ── 6. Software Versions ───────────────────────────────────────────────
     h(2, "6. Software Versions")
-    p("| Tool | Version | Purpose |")
-    p("|------|---------|---------|")
-    tool_table = [
-        ("FastQC",        versions.get("fastqc",        "N/A"), "Raw read quality control"),
-        ("MultiQC",       versions.get("multiqc",       "N/A"), "QC report aggregation"),
-        ("Cutadapt",      versions.get("cutadapt",      "N/A"), "Adapter trimming"),
-        ("STAR",          versions.get("star",          "N/A"), "Read alignment"),
-        ("featureCounts", versions.get("featureCounts", versions.get("subread", "N/A")), "Gene expression quantification"),
-        ("SAMtools",      versions.get("samtools",      "N/A"), "BAM file processing"),
-        ("Snakemake",     versions.get("snakemake-minimal", versions.get("snakemake", "N/A")), "Workflow management"),
-    ]
-    for tool, ver, purpose in tool_table:
-        p(f"| {tool} | {ver} | {purpose} |")
-    blank()
+    table(["Tool", "Version", "Purpose"], [
+        ["FastQC",        versions.get("fastqc",        "N/A"), "Raw read quality control"],
+        ["MultiQC",       versions.get("multiqc",       "N/A"), "QC report aggregation"],
+        ["Cutadapt",      versions.get("cutadapt",      "N/A"), "Adapter trimming"],
+        ["STAR",          versions.get("star",          "N/A"), "Read alignment"],
+        ["featureCounts", versions.get("featureCounts", versions.get("subread", "N/A")), "Gene expression quantification"],
+        ["SAMtools",      versions.get("samtools",      "N/A"), "BAM file processing"],
+        ["Snakemake",     versions.get("snakemake-minimal", versions.get("snakemake", "N/A")), "Workflow management"],
+    ])
     p(f"All tools were managed via conda (environment: `rna-seq-pipeline`). "
       f"The full environment specification is available at "
       f"`{pipeline_root}/environment.yaml`.")
@@ -389,35 +395,28 @@ def build_methods_md(config: dict, versions: dict, qc_summary: dict,
     blank()
 
     skip_keys = {"fastqc_evaluation", "qc_thresholds"}  # covered in sections above
-    p("| Parameter | Value |")
-    p("|-----------|-------|")
+    app_rows = []
     for k, v_val in sorted(config.items()):
         if k in skip_keys or isinstance(v_val, dict):
             continue
         display = str(v_val)
         if len(display) > 80:
             display = display[:77] + "..."
-        p(f"| `{k}` | `{display}` |")
-    blank()
+        app_rows.append([f"`{k}`", f"`{display}`"])
+    table(["Parameter", "Value"], app_rows)
 
     # FastQC evaluation thresholds (sub-dict)
     fqc_cfg2 = config.get("fastqc_evaluation", {})
     if fqc_cfg2:
         h(3, "FastQC Evaluation Thresholds")
-        p("| Parameter | Value |")
-        p("|-----------|-------|")
-        for k, v_val in sorted(fqc_cfg2.items()):
-            p(f"| `{k}` | `{v_val}` |")
-        blank()
+        table(["Parameter", "Value"],
+              [[f"`{k}`", f"`{v_val}`"] for k, v_val in sorted(fqc_cfg2.items())])
 
     qc_thr = config.get("qc_thresholds", {})
     if qc_thr:
         h(3, "Pipeline QC Thresholds")
-        p("| Parameter | Value |")
-        p("|-----------|-------|")
-        for k, v_val in sorted(qc_thr.items()):
-            p(f"| `{k}` | `{v_val}` |")
-        blank()
+        table(["Parameter", "Value"],
+              [[f"`{k}`", f"`{v_val}`"] for k, v_val in sorted(qc_thr.items())])
 
     return "\n".join(lines)
 
