@@ -357,35 +357,41 @@ def get_all_targets():
         if config.get('fastqc_evaluation', {}).get('enabled', True):
             targets.append(f"{QC_DIR}/{config.get('fastqc_evaluation', {}).get('evaluation_report', 'fastqc_evaluation.txt')}")
 
+        # Methods section (always generated)
+        targets.append(f"{RESULTS_DIR}/methods_section.md")
+
         return targets
     else:
         # Legacy 구조
         targets = []
         # Raw FastQC
         targets.extend(expand(f"{QC_DIR}/{{sample}}_{{read}}_fastqc.html", sample=SAMPLES, read=[1, 2]))
-        
+
         # FastQC auto-evaluation
         if config.get('fastqc_evaluation', {}).get('enabled', True):
             targets.append(f"{QC_DIR}/{config.get('fastqc_evaluation', {}).get('evaluation_report', 'fastqc_evaluation.txt')}")
-        
+
         # Trimmed reads
         targets.extend(expand(f"{TRIMMED_DIR}/{{sample}}_{{read}}.fastq.gz", sample=SAMPLES, read=[1, 2]))
-        
+
         # Aligned BAM files
         targets.extend(expand(f"{ALIGNED_DIR}/{{sample}}/Aligned.sortedByCoord.out.bam", sample=SAMPLES))
-        
+
         # Count matrices
         targets.append(f"{COUNTS_DIR}/counts_matrix.txt")
         targets.append(f"{COUNTS_DIR}/counts_matrix_clean.csv")
-        
+
         # MultiQC report
         if config.get("generate_multiqc", True):
             targets.append(f"{RESULTS_DIR}/multiqc_report.html")
-        
+
         # QC report
         if config.get("generate_qc_report", True):
             targets.append(f"{RESULTS_DIR}/{config.get('qc_report_filename', 'qc_report.html')}")
-        
+
+        # Methods section (always generated)
+        targets.append(f"{RESULTS_DIR}/methods_section.md")
+
         return targets
 
 rule all:
@@ -676,6 +682,33 @@ rule generate_manifest:
             --project-id {params.project_id} \
             --pipeline-type {params.pipeline_type} \
             --sample-metadata '{params.sample_metadata}' > {log} 2>&1
+        """
+
+
+# --- 13. Methods Section (Markdown) ---
+# Runs after QC evaluation and quantification complete.
+# Output: {RESULTS_DIR}/methods_section.md
+rule generate_methods_section:
+    input:
+        config_file = workflow.configfiles[0],
+        qc_json     = f"{RESULTS_DIR}/pipeline_qc_evaluation.json",
+        counts_done = f"{COUNTS_DIR}/counts_matrix_clean.csv",
+    output:
+        md = f"{RESULTS_DIR}/methods_section.md"
+    params:
+        pipeline_root = workflow.basedir,
+    log:
+        f"{LOGS_DIR}/generate_methods_section.log"
+    conda:
+        "environment.yaml"
+    shell:
+        """
+        python3 scripts/utils/generate_methods.py \
+            --config {input.config_file} \
+            --output {output.md} \
+            --pipeline-root {params.pipeline_root} \
+            --qc-json {input.qc_json} \
+            > {log} 2>&1
         """
 
 
