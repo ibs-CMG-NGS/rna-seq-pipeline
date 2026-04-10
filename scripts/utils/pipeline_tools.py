@@ -88,6 +88,21 @@ def create_project_config(
         }
         sp = _species_defaults.get(species.lower(), _species_defaults["human"])
 
+        # ── Genome paths from config/genome_paths.yaml ────────────────────
+        _genome_paths_file = Path(__file__).parent.parent.parent / "config" / "genome_paths.yaml"
+        _genome_defaults: Dict[str, str] = {}
+        if _genome_paths_file.exists():
+            import yaml as _yaml
+            with open(_genome_paths_file) as _gf:
+                _gp = _yaml.safe_load(_gf) or {}
+            _genome_defaults = _gp.get(species.lower(), {})
+
+        # Caller-supplied values take priority; fall back to genome_paths.yaml
+        genome_dir     = genome_dir     or _genome_defaults.get("genome_dir",     "")
+        genome_fasta   = genome_fasta   or _genome_defaults.get("genome_fasta",   "")
+        annotation_gtf = annotation_gtf or _genome_defaults.get("annotation_gtf", "")
+        star_index     = star_index     or _genome_defaults.get("star_index",     "")
+
         # Avoid double-appending project_id when the user already included it
         # e.g. results_dir="/results/my-project" + project_id="my-project"
         _rp = Path(results_dir).resolve()
@@ -2211,8 +2226,9 @@ def _gtf_to_bed12(gtf_path: str, bed_path: str) -> None:
             feature = parts[2]
             if feature not in ("exon", "transcript"):
                 continue
+            # Join parts[8:] to handle non-standard GTFs where attributes are tab-separated
             chrom, start, end, strand, attrs = (
-                parts[0], int(parts[3]) - 1, int(parts[4]), parts[6], parts[8]
+                parts[0], int(parts[3]) - 1, int(parts[4]), parts[6], " ".join(parts[8:])
             )
             tid = _attr(attrs, "transcript_id")
             if not tid:
@@ -3720,3 +3736,178 @@ def monitor_de_pipeline(
 
     except Exception as e:
         return {"status": "error", "message": f"monitor_de_pipeline failed: {e}"}
+
+
+def create_de_subgroup_configs(
+    de_pipeline_dir: str,
+    project_id: str,
+    counts_filename: str,
+    groups: list,
+    source_metadata_file: Optional[str] = None,
+) -> Dict[str, Any]:
+    """
+    실험 조건이 독립적인 여러 그룹으로 나뉠 때 그룹별로 metadata CSV와
+    DE-GO config YAML을 분리 생성한다.
+
+    Parameters
+    ----------
+    de_pipeline_dir : str
+        DE-GO 파이프라인 루트 디렉토리 (Snakefile이 있는 곳).
+    project_id : str
+        기본 프로젝트 ID (예: "mouse-cort-astrocyte-2026").
+    counts_filename : str
+        data/raw/ 아래에 있는 counts CSV 파일명 (예: "mouse-cort-astrocyte-2026_counts.csv").
+    groups : list of dict
+        그룹 정의 목록. 각 항목:
+            {
+              "name":       "hp",                     # 그룹 접미사 (config/metadata 파일명에 사용)
+              "conditions": ["HP-Ctrl","HP-1H","HP-4H"],  # 이 그룹에 속하는 condition 값
+              "control":    "HP-Ctrl"                 # pairwise comparisons의 base 조건
+            }
+    source_metadata_file : str, optional
+        원본 metadata CSV 경로. 없으면 DE pipeline의
+        data/raw/{project_id}_metadata.csv 를 자동 탐색.
+
+    Returns
+    -------
+    dict with keys:
+        "status"         : "success" | "error"
+        "created_files"  : list of created file paths
+        "summary"        : human-readable Korean summary
+    """
+    try:
+        import csv
+        import yaml as _yaml
+
+        de_root    = Path(de_pipeline_dir).resolve()
+        data_dir   = de_root / "data" / "raw"
+        config_dir = de_root / "configs"
+        data_dir.mkdir(parents=True, exist_ok=True)
+        config_dir.mkdir(parents=True, exist_ok=True)
+
+        # ── Load source metadata ────────────────────────────────────────────
+        if source_metadata_file:
+            meta_path = Path(source_metadata_file)
+        else:
+            meta_path = data_dir / f"{project_id}_metadata.csv"
+
+        if not meta_path.exists():
+            return {
+                "status": "error",
+                "message": f"Source metadata not found: {meta_path}. "
+                           "Run prepare_de_analysis first or specify source_metadata_file."
+            }
+
+        with open(meta_path, newline="") as f:
+            reader = csv.DictReader(f)
+            all_rows = list(reader)
+
+        condition_col = "condition" if "condition" in (reader.fieldnames or []) else "group"
+
+        # ── Load template config ────────────────────────────────────────────
+        template_path = config_dir / "template" / "config.yml"
+        base_config: dict = {}
+        if template_path.exists():
+            with open(template_path) as f:
+                base_config = _yaml.safe_load(f) or {}
+
+        created_files: list = []
+        group_summaries: list = []
+
+        for grp in groups:
+            grp_name   = grp["name"]
+            conditions = grp["conditions"]
+            control    = grp["control"]
+
+            # ── Subset metadata ─────────────────────────────────────────────
+            subset_rows = [r for r in all_rows if r.get(condition_col) in conditions]
+            if not subset_rows:
+                group_summaries.append(
+                    f"  ⚠️  {grp_name}: 조건 {conditions}에 해당하는 샘플 없음 — 건너뜀"
+                )
+                continue
+
+            meta_out = data_dir / f"{project_id}-{grp_name}_metadata.csv"
+            with open(meta_out, "w", newline="") as f:
+                writer = csv.DictWriter(f, fieldnames=reader.fieldnames)
+                writer.writeheader()
+                writer.writerows(subset_rows)
+            created_files.append(str(meta_out))
+
+            # ── Build pairwise comparisons ──────────────────────────────────
+            pairwise = [
+                [c, control] for c in conditions if c != control
+            ]
+
+            # ── Build config ────────────────────────────────────────────────
+            cfg = {k: v for k, v in base_config.items()}  # shallow copy of template
+            grp_project_id = f"{project_id}-{grp_name}"
+
+            cfg["species"]           = base_config.get("species", "mouse")
+            cfg["gene_id_type"]      = base_config.get("gene_id_type", "ENSEMBL")
+            cfg["count_data_path"]   = f"data/raw/{counts_filename}"
+            cfg["metadata_path"]     = f"data/raw/{meta_out.name}"
+            cfg["output_dir"]        = f"output/{grp_project_id}"
+
+            if "de_analysis" not in cfg:
+                cfg["de_analysis"] = {}
+            cfg["de_analysis"]["pairwise_comparisons"] = pairwise
+            cfg["de_analysis"]["group_variable"]       = condition_col
+            cfg["de_analysis"]["design_formula"]       = f"~ {condition_col}"
+            if "padj_cutoff"  not in cfg["de_analysis"]: cfg["de_analysis"]["padj_cutoff"]  = 0.05
+            if "log2fc_cutoff" not in cfg["de_analysis"]: cfg["de_analysis"]["log2fc_cutoff"] = 1.0
+            if "advanced_options" not in cfg["de_analysis"]:
+                cfg["de_analysis"]["advanced_options"] = {
+                    "prefilter_min_count": 1,
+                    "prefilter_min_samples": "auto",
+                    "pairwise_normalization": "global",
+                    "vst_blind": False,
+                    "pca_ntop": 500,
+                }
+
+            from datetime import datetime
+            header = (
+                f"# Generated by create_de_subgroup_configs\n"
+                f"# Date: {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}\n"
+                f"# Project: {grp_project_id} (sub-group of {project_id})\n"
+                f"# Group conditions: {', '.join(conditions)}\n"
+                f"# Control: {control}\n"
+                f"#\n"
+            )
+
+            config_out = config_dir / f"config_{grp_project_id}.yml"
+            with open(config_out, "w") as f:
+                f.write(header)
+                _yaml.dump(cfg, f, default_flow_style=False, sort_keys=False, allow_unicode=True)
+            created_files.append(str(config_out))
+
+            n_samples = len(subset_rows)
+            pair_strs = [f"{p[0]}_vs_{p[1]}" for p in pairwise]
+            group_summaries.append(
+                f"  ✅ {grp_name}: {n_samples}샘플, {len(pairwise)}개 비교 "
+                f"({', '.join(pair_strs)})"
+            )
+
+        summary = (
+            f"총 {len(groups)}개 그룹에 대해 config/metadata 분리 완료:\n"
+            + "\n".join(group_summaries)
+            + f"\n\n생성 파일 ({len(created_files)}개):\n"
+            + "\n".join(f"  - {f}" for f in created_files)
+            + "\n\n실행:\n"
+            + "\n".join(
+                f"  snakemake --use-conda --configfile configs/config_{project_id}-{g['name']}.yml"
+                for g in groups
+            )
+        )
+
+        return {
+            "status": "success",
+            "created_files": created_files,
+            "summary": summary,
+            "summary_text": summary,
+        }
+
+    except Exception as e:
+        import traceback
+        return {"status": "error", "message": f"create_de_subgroup_configs failed: {e}",
+                "traceback": traceback.format_exc()}

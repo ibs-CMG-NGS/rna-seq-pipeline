@@ -701,8 +701,11 @@ class PipelineAgent:
                 "name": "run_de_pipeline",
                 "description": (
                     "DE-GO 분석 Snakemake 파이프라인 실행. "
-                    "⚠️ 반드시 dry_run=True(기본)로 먼저 실행해 작업 목록을 확인 후 사용자 승인을 받고 dry_run=False, background=True로 본 실행. "
-                    "트리거: 'DE 분석 실행해줘', 'DE 파이프라인 돌려줘', 'GO 분석 시작해', 'snakemake DE 실행'."
+                    "dry_run=true: 작업 목록만 미리보기. "
+                    "dry_run=false: 실제 실행 (background=true로 설정). "
+                    "사용자가 'DE 분석 진행해줘', '실행해줘', '돌려줘', '시작해줘' → dry_run=false, background=true. "
+                    "'dry-run 해줘', '미리보기', '확인해줘' → dry_run=true. "
+                    "드라이런 확인 없이 바로 실행 요청 시 dry_run=false로 직접 실행."
                 ),
                 "parameters": {
                     "type": "object",
@@ -716,8 +719,8 @@ class PipelineAgent:
                             "description": "Root dir of DE pipeline (contains Snakefile). Auto-resolved if omitted."
                         },
                         "cores": {"type": "integer", "default": 8},
-                        "dry_run": {"type": "boolean", "default": True},
-                        "background": {"type": "boolean", "default": False}
+                        "dry_run": {"type": "boolean", "default": False, "description": "false=실제실행(기본), true=미리보기만"},
+                        "background": {"type": "boolean", "default": True}
                     },
                     "required": []
                 }
@@ -741,6 +744,49 @@ class PipelineAgent:
                         }
                     },
                     "required": []
+                }
+            },
+            {
+                "name": "create_de_subgroup_configs",
+                "description": (
+                    "실험 조건이 독립적인 여러 그룹으로 나뉠 때 그룹별로 metadata CSV와 DE-GO config YAML을 분리 생성. "
+                    "트리거: '그룹별로 나눠줘', 'sub-global normalization 해줘', 'CTX/HP/Hi 별로 분리', "
+                    "'독립 그룹 설정 만들어줘', '실험 조건이 독립적이야 분리해줘', 'config 분리해줘'."
+                ),
+                "parameters": {
+                    "type": "object",
+                    "properties": {
+                        "de_pipeline_dir": {
+                            "type": "string",
+                            "description": "DE-GO 파이프라인 루트 디렉토리 (Snakefile이 있는 곳). 세션에서 자동 해결."
+                        },
+                        "project_id": {
+                            "type": "string",
+                            "description": "기본 프로젝트 ID (예: 'mouse-cort-astrocyte-2026'). 세션에서 자동 해결."
+                        },
+                        "counts_filename": {
+                            "type": "string",
+                            "description": "data/raw/ 아래 counts CSV 파일명 (예: 'mouse-cort-astrocyte-2026_counts.csv')."
+                        },
+                        "groups": {
+                            "type": "array",
+                            "description": "그룹 정의 목록. 각 항목: {name: str, conditions: [str], control: str}",
+                            "items": {
+                                "type": "object",
+                                "properties": {
+                                    "name":       {"type": "string"},
+                                    "conditions": {"type": "array", "items": {"type": "string"}},
+                                    "control":    {"type": "string"}
+                                },
+                                "required": ["name", "conditions", "control"]
+                            }
+                        },
+                        "source_metadata_file": {
+                            "type": "string",
+                            "description": "원본 metadata CSV 경로. 없으면 data/raw/{project_id}_metadata.csv 자동 탐색."
+                        }
+                    },
+                    "required": ["counts_filename", "groups"]
                 }
             },
             {
@@ -795,13 +841,15 @@ class PipelineAgent:
         """
         cfg = arguments.get('config_file')
         
-        # Detect placeholder / hallucinated paths
+        # Detect placeholder / hallucinated paths (also treat non-existent paths as placeholders)
+        import os as _os
         is_placeholder = (
             not cfg
             or cfg in ('path/to/config.yaml', '<config_file>', 'config.yaml', 'None', 'null')
             or cfg.startswith('path/to/')
             or cfg.startswith('<')
             or cfg.startswith('/path/')
+            or not _os.path.exists(cfg)
         )
         
         if is_placeholder:
@@ -822,6 +870,7 @@ class PipelineAgent:
         1. If LLM passed a placeholder → use self.current_de_pipeline_dir
         2. If a real path is provided → update self.current_de_pipeline_dir
         """
+        import os as _os
         de = arguments.get('de_pipeline_dir')
         is_placeholder = (
             not de
@@ -832,6 +881,7 @@ class PipelineAgent:
             or 'de/go/analysis/pipeline' in de
             or 'de-pipeline' in de
             or 'your_de_pipeline' in de
+            or not _os.path.exists(de)
         )
         if is_placeholder:
             if self.current_de_pipeline_dir:
@@ -842,6 +892,59 @@ class PipelineAgent:
             self.current_de_pipeline_dir = de
             self._save_session()
         return arguments
+
+    def _resolve_de_config_file(self, de_cfg: Optional[str]) -> Optional[str]:
+        """
+        Resolve de_config_file to an absolute path that actually exists.
+
+        Resolution order:
+        1. Already absolute and exists → use as-is, update current_de_config.
+        2. Relative path → try joining with current_de_pipeline_dir / "configs".
+        3. Relative path → try joining with current_de_pipeline_dir.
+        4. Basename only → search common config locations.
+        5. Fall back to current_de_config session value.
+        """
+        import os as _os
+        from pathlib import Path as _Path
+
+        if not de_cfg:
+            return self.current_de_config
+
+        p = _Path(de_cfg)
+
+        # 1. Absolute and exists
+        if p.is_absolute() and p.exists():
+            self.current_de_config = str(p)
+            self._save_session()
+            return str(p)
+
+        # 2 & 3. Relative — try against de_pipeline_dir
+        if self.current_de_pipeline_dir:
+            base = _Path(self.current_de_pipeline_dir)
+            for candidate in [
+                base / "configs" / p.name,
+                base / p,
+                base / "configs" / de_cfg,
+            ]:
+                if candidate.exists():
+                    resolved = str(candidate.resolve())
+                    self.current_de_config = resolved
+                    self._save_session()
+                    return resolved
+
+        # 4. Try common absolute locations using just the filename
+        for search_root in [
+            "/home/ygkim/ngs-pipeline/RNA-Seq_DE_GO_analysis/configs",
+        ]:
+            candidate = _Path(search_root) / p.name
+            if candidate.exists():
+                resolved = str(candidate.resolve())
+                self.current_de_config = resolved
+                self._save_session()
+                return resolved
+
+        # 5. Fall back to session value (don't update — LLM gave a bad path)
+        return self.current_de_config or de_cfg
 
     def _trim_tool_result_for_llm(self, result) -> Dict:
         """
@@ -1146,9 +1249,10 @@ class PipelineAgent:
         elif tool_name == "detect_fastq_files":
             try:
                 from scripts.utils.pipeline_tools import detect_fastq_files
+                import os as _os
                 data_dir = arguments.get("data_dir")
-                # Auto-resolve from current config if not provided
-                if not data_dir and self.current_config:
+                # Auto-resolve from current config if not provided or path doesn't exist (e.g. placeholder)
+                if (not data_dir or not _os.path.exists(data_dir)) and self.current_config:
                     import yaml as _yaml
                     with open(self.current_config) as _f:
                         _cfg = _yaml.safe_load(_f)
@@ -1167,7 +1271,7 @@ class PipelineAgent:
         elif tool_name == "validate_input_data":
             try:
                 from scripts.utils.pipeline_tools import validate_input_data
-                cfg = arguments.get("config_file") or self.current_config
+                cfg = self._resolve_config_file(arguments).get("config_file") or self.current_config
                 if not cfg:
                     return {"status": "error", "message": "config_file을 지정하거나 프로젝트 config를 먼저 설정하세요."}
                 result = validate_input_data(cfg)
@@ -1185,7 +1289,7 @@ class PipelineAgent:
                 if str(sample_id).lower() in _SAMPLE_PLACEHOLDERS:
                     sample_id = None
                 return validate_library_type(
-                    config_file=cfg_resolved.get('config_file') or arguments.get('config_file') or self.current_config,
+                    config_file=cfg_resolved.get('config_file') or self._resolve_config_file(arguments).get('config_file') or self.current_config,
                     n_reads=arguments.get('n_reads', 500_000),
                     cores=arguments.get('cores', 8),
                     sample_id=sample_id,
@@ -1230,7 +1334,7 @@ class PipelineAgent:
                 if str(sample_id).lower() in _SAMPLE_PLACEHOLDERS:
                     sample_id = None
                 return setup_and_validate(
-                    config_file=cfg_resolved.get('config_file') or arguments.get('config_file') or self.current_config,
+                    config_file=cfg_resolved.get('config_file') or self._resolve_config_file(arguments).get('config_file') or self.current_config,
                     n_reads=arguments.get('n_reads', 500_000),
                     cores=arguments.get('cores', 8),
                     sample_id=sample_id,
@@ -1242,7 +1346,7 @@ class PipelineAgent:
             try:
                 from scripts.utils.pipeline_tools import run_pipeline
                 result = run_pipeline(
-                    config_file=arguments.get('config_file') or self.current_config,
+                    config_file=self._resolve_config_file(arguments).get('config_file') or self.current_config,
                     cores=arguments.get('cores', 8),
                     dry_run=arguments.get('dry_run', True),
                     background=arguments.get('background', True),  # non-blocking by default for agent
@@ -1279,16 +1383,23 @@ class PipelineAgent:
         elif tool_name == "create_sample_sheet":
             try:
                 from scripts.utils.pipeline_tools import create_sample_sheet
+                import os as _os
                 project_id = arguments.get('project_id')
                 data_dir = arguments.get('data_dir')
                 output_path = arguments.get('output_path')
-                # Auto-resolve missing fields from current config
-                if (not project_id or not data_dir) and self.current_config:
+                # Auto-resolve from current config if values are missing or look like placeholders
+                if self.current_config:
                     import yaml as _yaml
                     with open(self.current_config) as _f:
                         _cfg = _yaml.safe_load(_f)
-                    project_id = project_id or _cfg.get('project_id', '')
-                    data_dir = data_dir or _cfg.get('data_dir', '')
+                    cfg_project_id = _cfg.get('project_id', '')
+                    cfg_data_dir   = _cfg.get('data_dir', '')
+                    # Replace if not provided or path doesn't exist
+                    if not data_dir or not _os.path.exists(data_dir):
+                        data_dir = cfg_data_dir
+                    # Replace if not provided or doesn't match current session
+                    if not project_id or (cfg_project_id and project_id != cfg_project_id):
+                        project_id = cfg_project_id
                     output_path = output_path or _cfg.get('sample_sheet', '')
                 if not project_id or not data_dir:
                     return {"status": "error", "message": "project_id와 data_dir을 지정하거나 프로젝트 config를 먼저 설정하세요."}
@@ -1305,7 +1416,7 @@ class PipelineAgent:
         elif tool_name == "estimate_resources":
             try:
                 from scripts.utils.pipeline_tools import estimate_resources
-                cfg = arguments.get('config_file') or self.current_config
+                cfg = self._resolve_config_file(arguments).get('config_file') or self.current_config
                 if not cfg:
                     return {"status": "error", "message": "config_file을 지정하거나 프로젝트 config를 먼저 설정하세요."}
                 return estimate_resources(
@@ -1320,8 +1431,13 @@ class PipelineAgent:
             try:
                 arguments = self._resolve_de_pipeline_dir(arguments)
                 from scripts.utils.pipeline_tools import run_bridge
+                # run_bridge always uses the current RNA-seq project config;
+                # LLM may mistakenly pass de_pipeline_dir/config.yaml → always prefer session value
+                _bridge_cfg = self.current_config or self._resolve_config_file(arguments).get('config_file')
+                if not _bridge_cfg:
+                    return {"status": "error", "message": "현재 프로젝트 config가 없습니다. 먼저 프로젝트를 설정하세요."}
                 result = run_bridge(
-                    config_file=arguments.get('config_file') or self.current_config,
+                    config_file=_bridge_cfg,
                     de_pipeline_dir=arguments.get('de_pipeline_dir') or self.current_de_pipeline_dir,
                     skip_de=arguments.get('skip_de', True),
                     dry_run=arguments.get('dry_run', False),
@@ -1339,7 +1455,7 @@ class PipelineAgent:
         elif tool_name == "read_project_config":
             try:
                 from scripts.utils.pipeline_tools import read_project_config
-                cfg = arguments.get('config_file') or self.current_config
+                cfg = self._resolve_config_file(arguments).get('config_file') or self.current_config
                 if not cfg:
                     return {"status": "error", "message": "config_file을 지정하거나 프로젝트 config를 먼저 설정하세요."}
                 return read_project_config(cfg)
@@ -1349,7 +1465,7 @@ class PipelineAgent:
         elif tool_name == "read_sample_sheet":
             try:
                 from scripts.utils.pipeline_tools import read_sample_sheet
-                cfg = arguments.get('config_file') or self.current_config
+                cfg = self._resolve_config_file(arguments).get('config_file') or self.current_config
                 if not cfg:
                     return {"status": "error", "message": "config_file을 지정하거나 프로젝트 config를 먼저 설정하세요."}
                 return read_sample_sheet(cfg)
@@ -1359,7 +1475,7 @@ class PipelineAgent:
         elif tool_name == "read_qc_results":
             try:
                 from scripts.utils.pipeline_tools import read_qc_results
-                cfg = arguments.get('config_file') or self.current_config
+                cfg = self._resolve_config_file(arguments).get('config_file') or self.current_config
                 if not cfg:
                     return {"status": "error", "message": "config_file을 지정하거나 프로젝트 config를 먼저 설정하세요."}
                 return read_qc_results(cfg)
@@ -1369,7 +1485,7 @@ class PipelineAgent:
         elif tool_name == "read_counts":
             try:
                 from scripts.utils.pipeline_tools import read_counts
-                cfg = arguments.get('config_file') or self.current_config
+                cfg = self._resolve_config_file(arguments).get('config_file') or self.current_config
                 if not cfg:
                     return {"status": "error", "message": "config_file을 지정하거나 프로젝트 config를 먼저 설정하세요."}
                 return read_counts(
@@ -1383,7 +1499,7 @@ class PipelineAgent:
         elif tool_name == "read_pipeline_logs":
             try:
                 from scripts.utils.pipeline_tools import read_pipeline_logs
-                cfg = arguments.get('config_file') or self.current_config
+                cfg = self._resolve_config_file(arguments).get('config_file') or self.current_config
                 if not cfg:
                     return {"status": "error", "message": "config_file을 지정하거나 프로젝트 config를 먼저 설정하세요."}
                 return read_pipeline_logs(
@@ -1398,7 +1514,7 @@ class PipelineAgent:
         elif tool_name == "read_de_results_summary":
             try:
                 from scripts.utils.pipeline_tools import read_de_results_summary
-                de_cfg = arguments.get("de_config_file") or self.current_de_config
+                de_cfg = self._resolve_de_config_file(arguments.get("de_config_file"))
                 if not de_cfg:
                     return {"status": "error", "message": "DE config 경로가 없습니다. run_bridge를 먼저 실행하거나 de_config_file 경로를 직접 전달해 주세요."}
                 return read_de_results_summary(
@@ -1412,7 +1528,7 @@ class PipelineAgent:
         elif tool_name == "check_analysis_readiness":
             try:
                 from scripts.utils.pipeline_tools import check_analysis_readiness
-                de_cfg = arguments.get("de_config_file") or self.current_de_config
+                de_cfg = self._resolve_de_config_file(arguments.get("de_config_file"))
                 if not de_cfg:
                     return {"status": "error", "message": "DE config 경로가 없습니다. run_bridge를 먼저 실행하거나 de_config_file 경로를 직접 전달해 주세요."}
                 return check_analysis_readiness(de_config_file=de_cfg)
@@ -1422,7 +1538,7 @@ class PipelineAgent:
         elif tool_name == "validate_de_config_conditions":
             try:
                 from scripts.utils.pipeline_tools import validate_de_config_conditions
-                de_cfg = arguments.get("de_config_file") or self.current_de_config
+                de_cfg = self._resolve_de_config_file(arguments.get("de_config_file"))
                 if not de_cfg:
                     return {"status": "error", "message": "DE config 경로가 없습니다."}
                 return validate_de_config_conditions(de_config_file=de_cfg)
@@ -1432,7 +1548,7 @@ class PipelineAgent:
         elif tool_name == "apply_de_config_corrections":
             try:
                 from scripts.utils.pipeline_tools import apply_de_config_corrections
-                de_cfg = arguments.get("de_config_file") or self.current_de_config
+                de_cfg = self._resolve_de_config_file(arguments.get("de_config_file"))
                 if not de_cfg:
                     return {"status": "error", "message": "DE config 경로가 없습니다."}
                 return apply_de_config_corrections(
@@ -1445,16 +1561,20 @@ class PipelineAgent:
         elif tool_name == "run_de_pipeline":
             try:
                 from scripts.utils.pipeline_tools import run_de_pipeline
-                de_cfg = arguments.get("de_config_file") or self.current_de_config
-                de_dir = arguments.get("de_pipeline_dir") or self.current_de_pipeline_dir
+                arguments = self._resolve_de_pipeline_dir(arguments)
+                de_cfg = self._resolve_de_config_file(arguments.get("de_config_file"))
+                # Always prefer session value; LLM placeholders like /path/to/de_pipeline are common
+                de_dir = self.current_de_pipeline_dir or arguments.get("de_pipeline_dir")
                 if not de_cfg:
                     return {"status": "error", "message": "DE config 경로가 없습니다. de_config_file을 지정하거나 run_bridge를 먼저 실행하세요."}
+                if not de_dir:
+                    return {"status": "error", "message": "DE pipeline 디렉토리가 없습니다. de_pipeline_dir을 지정하거나 run_bridge를 먼저 실행하세요."}
                 return run_de_pipeline(
                     de_config_file=de_cfg,
                     de_pipeline_dir=de_dir,
                     cores=arguments.get("cores", 8),
-                    dry_run=arguments.get("dry_run", True),
-                    background=arguments.get("background", False),
+                    dry_run=arguments.get("dry_run", False),
+                    background=arguments.get("background", True),
                 )
             except Exception as e:
                 return {"status": "error", "message": str(e)}
@@ -1462,9 +1582,29 @@ class PipelineAgent:
         elif tool_name == "monitor_de_pipeline":
             try:
                 from scripts.utils.pipeline_tools import monitor_de_pipeline
-                de_cfg = arguments.get("de_config_file") or self.current_de_config
-                de_dir = arguments.get("de_pipeline_dir") or self.current_de_pipeline_dir
+                arguments = self._resolve_de_pipeline_dir(arguments)
+                de_cfg = self._resolve_de_config_file(arguments.get("de_config_file"))
+                de_dir = self.current_de_pipeline_dir or arguments.get("de_pipeline_dir")
                 return monitor_de_pipeline(de_config_file=de_cfg, de_pipeline_dir=de_dir)
+            except Exception as e:
+                return {"status": "error", "message": str(e)}
+
+        elif tool_name == "create_de_subgroup_configs":
+            try:
+                from scripts.utils.pipeline_tools import create_de_subgroup_configs
+                de_dir = arguments.get("de_pipeline_dir") or self.current_de_pipeline_dir
+                proj_id = arguments.get("project_id") or self.current_project_id
+                if not de_dir:
+                    return {"status": "error", "message": "de_pipeline_dir을 지정해주세요. (세션에 DE 파이프라인 경로 없음)"}
+                if not proj_id:
+                    return {"status": "error", "message": "project_id를 지정해주세요. (세션에 프로젝트 ID 없음)"}
+                return create_de_subgroup_configs(
+                    de_pipeline_dir=de_dir,
+                    project_id=proj_id,
+                    counts_filename=arguments["counts_filename"],
+                    groups=arguments["groups"],
+                    source_metadata_file=arguments.get("source_metadata_file"),
+                )
             except Exception as e:
                 return {"status": "error", "message": str(e)}
 
@@ -1718,12 +1858,15 @@ Examples (DE 실행 전 진단):
 - [Before suggesting snakemake DE run] → proactively call check_analysis_readiness first
 
 Examples (DE-GO 파이프라인 실행):
-- User: "DE 분석 실행해줘", "DE 파이프라인 돌려줘", "GO 분석 시작해", "snakemake DE 실행"
-  → Step 1: TOOL_CALL: {{"name": "run_de_pipeline", "parameters": {{"dry_run": true}}}}
-  → Step 2: dry-run 결과를 사용자에게 보여주고 "실행할까요?" 확인
-  → Step 3 (승인 시): TOOL_CALL: {{"name": "run_de_pipeline", "parameters": {{"dry_run": false, "background": true}}}}
-- User: "DE dry-run만 해줘", "DE 실행 전 확인해줘" → TOOL_CALL: {{"name": "run_de_pipeline", "parameters": {{"dry_run": true}}}}
+- User: "DE 분석 진행해줘", "DE 실행해줘", "DE 파이프라인 돌려줘", "GO 분석 시작해" → TOOL_CALL: {{"name": "run_de_pipeline", "parameters": {{"dry_run": false, "background": true, "cores": 8}}}}
+- User: "DE dry-run 해줘", "DE 실행 전 확인해줘", "job 목록 보여줘" → TOOL_CALL: {{"name": "run_de_pipeline", "parameters": {{"dry_run": true}}}}
+- CRITICAL: current_de_config가 세션에 있고 사용자가 "진행하자", "응", "그래", "ok", "해줘", "시작해", "go", "proceed" 같은 짧은 승인 표현을 쓰면 → DE 파이프라인 실행 맥락으로 판단하여 TOOL_CALL: {{"name": "run_de_pipeline", "parameters": {{"dry_run": false, "background": true, "cores": 8}}}}
 - User: "DE 진행상황 알려줘", "DE 파이프라인 모니터링해줘", "DE 얼마나 됐어?", "DE 완료됐어?" → TOOL_CALL: {{"name": "monitor_de_pipeline", "parameters": {{}}}}
+
+Examples (DE 서브그룹 분리):
+- User: "그룹별로 나눠줘", "CTX/HP/Hi 독립그룹으로 분리해줘", "sub-global normalization 해야 해", "config 분리해줘", "실험 조건이 독립적이야"
+  → TOOL_CALL: {{"name": "create_de_subgroup_configs", "parameters": {{"counts_filename": "<counts.csv>", "groups": [{{"name": "ctx", "conditions": ["CTX-Ctrl","CTX-1H"], "control": "CTX-Ctrl"}}, ...]}}}}
+  → 생성된 config/metadata 파일 목록을 사용자에게 보여주고 각 config로 DE 파이프라인 실행 안내
 
 Examples (DE 결과 해석):
 - User: "DE 결과 어때?", "결과 요약해줘", "어떤 유전자 변했어?", "분석 결과 보여줘" → TOOL_CALL: {{"name": "read_de_results_summary", "parameters": {{"de_config_file": "<de_config_path>"}}}}
@@ -1965,23 +2108,44 @@ CRITICAL RULE: "실행해줘", "돌려줘", "시작해줘", "run", "execute", "s
                         )
 
                     # Append tool turn to conversation
+                    # tool_call_id is required so Ollama can associate results
+                    tc_id = tc.get("id") or f"call_{name}"
                     messages.append({"role": "assistant", "content": None,
                                      "tool_calls": [tc]})
                     messages.append({
                         "role": "tool",
+                        "tool_call_id": tc_id,
                         "content": tool_content,
                     })
+
+                # Build summarisation prompt — explicitly guide the LLM to
+                # present summary_text fields rather than inventing its own.
+                summary_texts = []
+                for r in results:
+                    st = r["result"].get("summary_text") if isinstance(r["result"], dict) else None
+                    if st:
+                        summary_texts.append(st)
+
+                if summary_texts:
+                    combined = "\n\n".join(summary_texts)
+                    summary_prompt = (
+                        f"아래는 도구 실행 결과에서 추출한 요약 텍스트야. "
+                        f"이 내용을 사용자에게 그대로 전달해줘 (내용을 생략하거나 바꾸지 말 것):\n\n"
+                        f"{combined}"
+                    )
+                else:
+                    summary_prompt = (
+                        "위 도구 실행 결과(JSON)를 사용자에게 친절하게 한국어로 설명해줘. "
+                        "JSON에 있는 실제 수치와 유전자명을 반드시 포함해서 구체적으로 답해줘. "
+                        "코드 블록이나 추가 명령어 예시는 포함하지 말 것."
+                    )
 
                 # Ask LLM to summarise all tool results.
                 # Do NOT pass tools= here — we only want a plain text summary,
                 # not another round of tool calls or code-block suggestions.
                 messages.append({
                     "role": "user",
-                    "content": (
-                        "위 도구 실행 결과를 사용자에게 친절하게 한국어로 요약해줘. "
-                        "코드 블록이나 추가 명령어 예시는 포함하지 말고, "
-                        "결과 내용만 자연스럽게 설명해줘."
-                    ),
+                    "content": summary_prompt,
                 })
                 summary = ollama.chat(
                     model=self.model,

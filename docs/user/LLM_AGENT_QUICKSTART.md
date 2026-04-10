@@ -263,7 +263,10 @@ You: DE 분석 시작해줘
 
 ---
 
-## 7. 사용 가능한 도구 (28개)
+## 7. 사용 가능한 도구 (37개)
+
+**프로젝트 관리**
+- `switch_project` — 프로젝트 전환 (세션 초기화 후 새 프로젝트 시작)
 
 **QC 분석 (Phase 6)**
 - `get_project_status` — 전체 QC 현황
@@ -281,20 +284,32 @@ You: DE 분석 시작해줘
 **파이프라인 실행 (Phase 8A)**
 - `create_project_config` — 프로젝트 config 생성
 - `detect_fastq_files` — FASTQ 파일 감지
-- `validate_input_data` — 사전 검증
+- `verify_checksums` — FASTQ 체크섬(MD5) 무결성 검증 (`setup_and_validate` 내 자동 포함)
+- `validate_input_data` — 사전 검증 (경로/디스크/genome 존재 확인)
+- `validate_paths` — 경로 유효성 개별 검증
 - `run_pipeline` — Snakemake 실행 (dry-run / 실제)
 
 **모니터링/리소스 (Phase 8B)**
 - `monitor_pipeline` — 실행 상태 확인
+- `get_pipeline_status` — 파이프라인 상태 간단 조회
 - `create_sample_sheet` — 샘플 시트 자동 생성
 - `estimate_resources` — 리소스 예측 (시간/디스크/RAM)
 
 **라이브러리 검증 (Phase 9)**
 - `validate_library_type` — RSeQC로 strandedness 자동 감지 + mRNA-seq 여부 확인, config 자동 업데이트
-- `setup_and_validate` — FASTQ 감지 + 샘플시트 + 라이브러리 검증 한번에 실행 (새 프로젝트 권장)
+- `setup_and_validate` — MD5 검증 + FASTQ 감지 + 샘플시트 + 라이브러리 검증 한번에 실행 (새 프로젝트 권장)
+
+**파일 읽기 (인지 도구)**
+- `read_project_config` — 현재 프로젝트 config 내용 조회
+- `read_sample_sheet` — 샘플시트 내용 조회
+- `read_qc_results` — QC 결과 파일 읽기
+- `read_pipeline_logs` — 파이프라인 실행 로그 읽기
+- `read_counts` — 유전자별 발현량 조회
 
 **DE-GO 파이프라인 연결 (Phase 10)**
 - `run_bridge` — RNA-seq 결과를 DE 파이프라인으로 연결 (counts/metadata/config 복사)
+- `check_bridge_config` — bridge 연결 config 상태 확인
+- `prepare_de_analysis` — DE 분석 준비 (디렉토리 구조 및 입력 파일 점검)
 - `validate_de_config_conditions` — DE config 조건명 검증 (metadata와 불일치 자동 감지)
 - `apply_de_config_corrections` — 조건명 불일치 자동 수정
 - `check_analysis_readiness` — DE 실행 전 5-point 사전 점검
@@ -302,10 +317,10 @@ You: DE 분석 시작해줘
 **DE-GO 파이프라인 실행 (Phase 10)**
 - `run_de_pipeline` — DE-GO Snakemake 파이프라인 실행 (dry-run / 실제 / 백그라운드)
 - `monitor_de_pipeline` — 실행 중인 DE 파이프라인 진행상황 확인
+- `create_de_subgroup_configs` — 서브그룹별 DE config 자동 생성
 
 **DE 결과 해석 (Phase 10)**
 - `read_de_results_summary` — DEG 수, 상위 유전자, GO 결과 요약 (인지 도구)
-- `read_counts` — 유전자별 발현량 조회
 
 ---
 

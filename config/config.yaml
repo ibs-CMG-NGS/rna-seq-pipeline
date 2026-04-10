@@ -54,10 +54,19 @@ genome_dir: "/path/to/genome/reference"  # Genome reference 위치 (절대경로
 star_index: "/path/to/genome/reference/star_index/"  # STAR genome index directory
 annotation_gtf: "/path/to/genome/reference/genes.gtf"  # Gene annotation GTF file
 
-# Species별 예시:
-# Human GRCh38: /home/ngs/data/genome/human_GRCh38
-# Mouse GRCm39: /home/ngs/data/genome/mouse_GRCm39
-# Rat: /home/ngs/data/genome/rat_Rnor_6.0
+# Species별 예시 (이 서버 기준):
+#
+# Mouse GRCm38:
+#   genome_dir:     /data_3tb/shared/rna-seq-pipeline/genome/mouse_GRCm38
+#   genome_fasta:   /data_3tb/shared/rna-seq-pipeline/genome/mouse_GRCm38/genome.fa
+#   annotation_gtf: /data_3tb/shared/rna-seq-pipeline/genome/mouse_GRCm38/genes.gtf
+#   star_index:     /data_3tb/shared/rna-seq-pipeline/genome/mouse_GRCm38/Star_index
+#
+# Human GRCh38:
+#   genome_dir:     /data_3tb/shared/rna-seq-pipeline/genome/human_GRCh38
+#   genome_fasta:   /data_4tb/hifi-human-wgs-wdl-custom/hifi-wdl-resources/hifi-wdl-resources-v3.1.0/GRCh38/human_GRCh38_no_alt_analysis_set.fasta
+#   annotation_gtf: /data_3tb/shared/rna-seq-pipeline/genome/human_GRCh38/genes.ucsc.gtf
+#   star_index:     /data_3tb/shared/rna-seq-pipeline/genome/human_GRCh38/Star_index
 
 # === Adapter Sequences ===
 # Illumina TruSeq adapters (default)
