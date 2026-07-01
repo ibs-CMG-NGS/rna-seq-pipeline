@@ -336,6 +336,8 @@ def _render_pipeline_qc_section(json_path):
 
 def get_file_size(filepath):
     """파일 크기를 읽기 쉬운 형식으로 변환"""
+    if not isinstance(filepath, (str, bytes, os.PathLike)) or not filepath:
+        return "N/A"
     if not os.path.exists(filepath):
         return "N/A"
     size = os.path.getsize(filepath)
