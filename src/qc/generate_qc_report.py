@@ -68,16 +68,16 @@ def parse_cutadapt_log(sample):
     with open(log_file, 'r') as f:
         content = f.read()
         for line in content.split('\n'):
-            if 'Total read pairs processed' in line:
+            if 'Total read pairs processed' in line or 'Total reads processed' in line:
                 # Extract number with commas: "52,280,544"
                 m = re.search(r'([\d,]+)', line)
                 if m:
                     data['total_pairs'] = int(m.group(1).replace(',', ''))
-            elif 'Pairs that were too short' in line:
+            elif 'Pairs that were too short' in line or 'Reads that were too short' in line:
                 m = re.search(r'([\d,]+)', line)
                 if m:
                     data['too_short'] = int(m.group(1).replace(',', ''))
-            elif 'Pairs written (passing filters)' in line:
+            elif 'Pairs written (passing filters)' in line or 'Reads written (passing filters)' in line:
                 m = re.search(r'([\d,]+)', line)
                 if m:
                     data['passed'] = int(m.group(1).replace(',', ''))
