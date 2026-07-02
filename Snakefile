@@ -119,6 +119,7 @@ else:
 # 2. FASTQ 파일 자동 감지 (use_sample_sheet: false, 기본값)
 
 USE_SAMPLE_SHEET = config.get("use_sample_sheet", False)
+IS_PAIRED = config.get("layout", "paired") != "single"
 IS_GZIP = True  # default; overridden below once FASTQ format is detected
 SAMPLE_SHEET_PATH = config.get("sample_sheet", "config/samples/master.csv")
 SAMPLE_METADATA = {}  # 샘플 메타데이터 딕셔너리
@@ -360,19 +361,24 @@ def get_all_targets():
         # Methods section (always generated)
         targets.append(f"{RESULTS_DIR}/methods_section.md")
 
+        # Google Drive 업로드 (project_summary만 rclone copy — 기존 파일 삭제 없음)
+        # upload.gdrive: false로 프로젝트별로 끌 수 있음 (기본값 true)
+        if config.get("upload", {}).get("gdrive", True):
+            targets.append(f"{PROJECT_DIR}/.gdrive_upload_done.flag")
+
         return targets
     else:
         # Legacy 구조
         targets = []
         # Raw FastQC
-        targets.extend(expand(f"{QC_DIR}/{{sample}}_{{read}}_fastqc.html", sample=SAMPLES, read=[1, 2]))
+        targets.extend(expand(f"{QC_DIR}/{{sample}}_{{read}}_fastqc.html", sample=SAMPLES, read=[1, 2] if IS_PAIRED else [1]))
 
         # FastQC auto-evaluation
         if config.get('fastqc_evaluation', {}).get('enabled', True):
             targets.append(f"{QC_DIR}/{config.get('fastqc_evaluation', {}).get('evaluation_report', 'fastqc_evaluation.txt')}")
 
         # Trimmed reads
-        targets.extend(expand(f"{TRIMMED_DIR}/{{sample}}_{{read}}.fastq.gz", sample=SAMPLES, read=[1, 2]))
+        targets.extend(expand(f"{TRIMMED_DIR}/{{sample}}_{{read}}.fastq.gz", sample=SAMPLES, read=[1, 2] if IS_PAIRED else [1]))
 
         # Aligned BAM files
         targets.extend(expand(f"{ALIGNED_DIR}/{{sample}}/Aligned.sortedByCoord.out.bam", sample=SAMPLES))
@@ -420,7 +426,7 @@ rule fastqc_raw:
 # --- 3-1. FastQC 결과 자동 평가 (Raw 데이터) ---
 rule evaluate_fastqc_raw:
     input:
-        fastqc_zips=expand(f"{QC_DIR}/{{sample}}_{{read}}_fastqc.zip", sample=SAMPLES, read=[1, 2])
+        fastqc_zips=expand(f"{QC_DIR}/{{sample}}_{{read}}_fastqc.zip", sample=SAMPLES, read=[1, 2] if IS_PAIRED else [1])
     output:
         report=f"{QC_DIR}/{config.get('fastqc_evaluation', {}).get('evaluation_report', 'fastqc_evaluation.txt')}",
         json=f"{QC_DIR}/{config.get('fastqc_evaluation', {}).get('evaluation_json', 'fastqc_evaluation.json')}"
@@ -448,53 +454,98 @@ rule evaluate_fastqc_raw:
 
 
 # --- 4. 어댑터 제거 (cutadapt) 규칙 ---
-rule cutadapt:
-    input:
-        r1=get_raw_fastq_r1,
-        r2=get_raw_fastq_r2
-    output:
-        r1=f"{TRIMMED_DIR}/{{sample}}_1.fastq.gz",
-        r2=f"{TRIMMED_DIR}/{{sample}}_2.fastq.gz"
-    log:
-        f"{LOGS_DIR}/cutadapt/{{sample}}.log"
-    threads: config.get("cutadapt_threads", 4)
-    shell:
-        """
-        cutadapt -a {config[adapter_r1]} \
-                 -A {config[adapter_r2]} \
-                 --minimum-length {config[min_read_length]} \
-                 --quality-cutoff {config[quality_cutoff]} \
-                 --cores={threads} \
-                 -o {output.r1} -p {output.r2} \
-                 {input.r1} {input.r2} > {log} 2>&1
-        """
+if IS_PAIRED:
+    rule cutadapt:
+        input:
+            r1=get_raw_fastq_r1,
+            r2=get_raw_fastq_r2
+        output:
+            r1=f"{TRIMMED_DIR}/{{sample}}_1.fastq.gz",
+            r2=f"{TRIMMED_DIR}/{{sample}}_2.fastq.gz"
+        log:
+            f"{LOGS_DIR}/cutadapt/{{sample}}.log"
+        threads: config.get("cutadapt_threads", 4)
+        shell:
+            """
+            cutadapt -a {config[adapter_r1]} \
+                     -A {config[adapter_r2]} \
+                     --minimum-length {config[min_read_length]} \
+                     --quality-cutoff {config[quality_cutoff]} \
+                     --cores={threads} \
+                     -o {output.r1} -p {output.r2} \
+                     {input.r1} {input.r2} > {log} 2>&1
+            """
+else:
+    rule cutadapt:
+        input:
+            r1=get_raw_fastq_r1
+        output:
+            r1=f"{TRIMMED_DIR}/{{sample}}_1.fastq.gz"
+        log:
+            f"{LOGS_DIR}/cutadapt/{{sample}}.log"
+        threads: config.get("cutadapt_threads", 4)
+        shell:
+            """
+            cutadapt -a {config[adapter_r1]} \
+                     --minimum-length {config[min_read_length]} \
+                     --quality-cutoff {config[quality_cutoff]} \
+                     --cores={threads} \
+                     -o {output.r1} \
+                     {input.r1} > {log} 2>&1
+            """
 
 # --- 5. STAR 정렬 규칙 ---
-rule star_align:
-    input:
-        r1=f"{TRIMMED_DIR}/{{sample}}_1.fastq.gz",
-        r2=f"{TRIMMED_DIR}/{{sample}}_2.fastq.gz"
-    output:
-        bam=f"{ALIGNED_DIR}/{{sample}}/Aligned.sortedByCoord.out.bam",
-        log_final=f"{ALIGNED_DIR}/{{sample}}/Log.final.out"
-    log:
-        f"{LOGS_DIR}/star/{{sample}}.log"
-    threads: config["star_threads"]
-    resources:
-        mem_gb=config.get("star_memory_gb", 35)  # Memory limit per STAR job (GB)
-    params:
-        out_prefix=lambda wildcards: f"{ALIGNED_DIR}/{wildcards.sample}/",
-    shell:
-        """
-        STAR --runThreadN {threads} \
-             --genomeDir {STAR_INDEX} \
-             --readFilesIn {input.r1} {input.r2} \
-             --readFilesCommand zcat \
-             --outFileNamePrefix {params.out_prefix} \
-             --outSAMtype BAM SortedByCoordinate \
-             --limitBAMsortRAM {config[star_sort_memory_bytes]} \
-             --outBAMsortingThreadN {threads} > {log} 2>&1
-        """
+if IS_PAIRED:
+    rule star_align:
+        input:
+            r1=f"{TRIMMED_DIR}/{{sample}}_1.fastq.gz",
+            r2=f"{TRIMMED_DIR}/{{sample}}_2.fastq.gz"
+        output:
+            bam=f"{ALIGNED_DIR}/{{sample}}/Aligned.sortedByCoord.out.bam",
+            log_final=f"{ALIGNED_DIR}/{{sample}}/Log.final.out"
+        log:
+            f"{LOGS_DIR}/star/{{sample}}.log"
+        threads: config["star_threads"]
+        resources:
+            mem_gb=config.get("star_memory_gb", 35)  # Memory limit per STAR job (GB)
+        params:
+            out_prefix=lambda wildcards: f"{ALIGNED_DIR}/{wildcards.sample}/",
+        shell:
+            """
+            STAR --runThreadN {threads} \
+                 --genomeDir {STAR_INDEX} \
+                 --readFilesIn {input.r1} {input.r2} \
+                 --readFilesCommand zcat \
+                 --outFileNamePrefix {params.out_prefix} \
+                 --outSAMtype BAM SortedByCoordinate \
+                 --limitBAMsortRAM {config[star_sort_memory_bytes]} \
+                 --outBAMsortingThreadN {threads} > {log} 2>&1
+            """
+else:
+    rule star_align:
+        input:
+            r1=f"{TRIMMED_DIR}/{{sample}}_1.fastq.gz"
+        output:
+            bam=f"{ALIGNED_DIR}/{{sample}}/Aligned.sortedByCoord.out.bam",
+            log_final=f"{ALIGNED_DIR}/{{sample}}/Log.final.out"
+        log:
+            f"{LOGS_DIR}/star/{{sample}}.log"
+        threads: config["star_threads"]
+        resources:
+            mem_gb=config.get("star_memory_gb", 35)  # Memory limit per STAR job (GB)
+        params:
+            out_prefix=lambda wildcards: f"{ALIGNED_DIR}/{wildcards.sample}/",
+        shell:
+            """
+            STAR --runThreadN {threads} \
+                 --genomeDir {STAR_INDEX} \
+                 --readFilesIn {input.r1} \
+                 --readFilesCommand zcat \
+                 --outFileNamePrefix {params.out_prefix} \
+                 --outSAMtype BAM SortedByCoordinate \
+                 --limitBAMsortRAM {config[star_sort_memory_bytes]} \
+                 --outBAMsortingThreadN {threads} > {log} 2>&1
+            """
 
 # --- 6. 유전자 발현량 계산 (featureCounts) 규칙 ---
 rule featurecounts_quant:
@@ -503,12 +554,14 @@ rule featurecounts_quant:
     output:
         counts=f"{COUNTS_DIR}/counts_matrix.txt",
         summary=f"{COUNTS_DIR}/counts_matrix.txt.summary"
+    params:
+        paired_flag="-p" if IS_PAIRED else ""
     log:
         f"{LOGS_DIR}/featurecounts.log"
     threads: config["featurecounts_threads"]
     shell:
         f"""
-        featureCounts -T {{threads}} -p \
+        featureCounts -T {{threads}} {{params.paired_flag}} \
                       -t {{config[feature_type]}} \
                       -g {{config[attribute_type]}} \
                       -s {{config[strandedness]}} \
@@ -534,7 +587,7 @@ rule convert_counts_matrix:
 rule multiqc:
     input:
         # FastQC results
-        fastqc_raw=expand(f"{QC_DIR}/{{sample}}_{{read}}_fastqc.zip", sample=SAMPLES, read=[1, 2]),
+        fastqc_raw=expand(f"{QC_DIR}/{{sample}}_{{read}}_fastqc.zip", sample=SAMPLES, read=[1, 2] if IS_PAIRED else [1]),
         # Cutadapt logs
         cutadapt_logs=expand(f"{LOGS_DIR}/cutadapt/{{sample}}.log", sample=SAMPLES),
         # STAR logs
@@ -710,6 +763,32 @@ rule generate_methods_section:
             --qc-json {input.qc_json} \
             > {log} 2>&1
         """
+
+
+# --- 11-b. Google Drive 업로드 (project_summary만) ---
+# rclone copy 사용: 목적지 폴더의 기존 파일(예: DE_GO 3차 분석 결과)을 지우지 않고
+# project_summary/ 서브폴더로 격리해서 올린다 (파일명 충돌 방지).
+if USE_STANDARD:
+    rule upload_to_gdrive:
+        input:
+            counts_matrix = f"{COUNTS_DIR}/counts_matrix_clean.csv",
+            multiqc       = ([f"{RESULTS_DIR}/multiqc_report.html"] if config.get("generate_multiqc", True) else []),
+            qc_report     = ([f"{RESULTS_DIR}/{config.get('qc_report_filename', 'qc_report.html')}"] if config.get("generate_qc_report", True) else []),
+            methods       = f"{RESULTS_DIR}/methods_section.md",
+        output:
+            flag = touch(f"{PROJECT_DIR}/.gdrive_upload_done.flag")
+        params:
+            remote      = config.get("upload", {}).get("remote", "gd_pargilbong:"),
+            dest_folder = config.get("upload", {}).get("dest_folder", "CMG_folder/Data/01_RNA-SEQ"),
+            src_dir     = PROJECT_SUMMARY_DIR,
+            project_id  = PROJECT_ID,
+        log:
+            f"{LOGS_DIR}/upload_to_gdrive.log"
+        shell:
+            """
+            /home/ngs/program/anaconda3/bin/rclone copy {params.src_dir} {params.remote}{params.dest_folder}/{params.project_id}/project_summary \
+                --log-level INFO > {log} 2>&1
+            """
 
 
 # --- 12. 표준 구조로 BAM 복사 (star_align 후처리) ---
