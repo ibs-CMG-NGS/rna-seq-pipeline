@@ -591,22 +591,29 @@ def run_pipeline(
             shutil.which("snakemake") or "snakemake",
         )
 
+        # Ensure the conda env's bin/ is in PATH so snakemake shell rules
+        # (cutadapt, fastqc, STAR, samtools …) are found even when launched
+        # from cron or other minimal-environment contexts.
+        conda_bin = str(Path(snakemake_cmd).parent)
+        proc_env = os.environ.copy()
+        proc_env["PATH"] = conda_bin + ":" + proc_env.get("PATH", "")
+
         # Use absolute path for config so it works from any cwd
         cmd = [
             snakemake_cmd,
             "--configfile", str(config_path.resolve()),
             "--cores", str(cores)
         ]
-        
+
         if dry_run:
             cmd.append("--dry-run")
-        
+
         if until_rule:
             cmd.extend(["--until", until_rule])
-        
+
         if force:
             cmd.append("--forceall")
-        
+
         # ── Background launch (real run only) ──────────────────────────────────
         if background and not dry_run:
             log_dir = pipeline_root / "logs"
@@ -620,6 +627,7 @@ def run_pipeline(
                     stdout=lf,
                     stderr=subprocess.STDOUT,
                     cwd=str(pipeline_root),
+                    env=proc_env,
                 )
             pid_file.write_text(str(proc.pid))
 
@@ -641,7 +649,8 @@ def run_pipeline(
             cmd,
             capture_output=True,
             text=True,
-            cwd=str(pipeline_root)
+            cwd=str(pipeline_root),
+            env=proc_env,
         )
 
         # Parse output
@@ -1963,6 +1972,7 @@ def run_bridge(
             de_pipeline_dir=de_pipeline,
             project_id=project_id,
             config={
+                "sample_sheet_path": cfg.get("sample_sheet"),
                 "sample_sheet_dir": str(cfg_path.parent.parent / "samples"),
                 "counts_relpath": cfg.get(
                     "counts_relpath",

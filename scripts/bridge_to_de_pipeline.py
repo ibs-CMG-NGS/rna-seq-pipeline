@@ -121,47 +121,58 @@ class PipelineBridge:
     
     def generate_metadata_template(self) -> Path:
         """Generate metadata CSV from sample sheet for DE analysis."""
-        # Get sample sheet directory from config or use defaults
-        sample_sheet_dir = self.config.get('sample_sheet_dir')
-        
-        # Convert project_id: try both with hyphens and underscores
-        # (e.g., "mouse-chd8" -> try both "mouse-chd8.tsv" and "mouse_chd8.tsv")
-        project_ids = [self.project_id, self.project_id.replace('-', '_')]
-        
-        # Try multiple possible locations for sample sheet
-        possible_paths = []
-        
-        # First priority: config specified directory
-        if sample_sheet_dir:
-            for pid in project_ids:
-                possible_paths.append(Path(sample_sheet_dir) / f"{pid}.tsv")
-        
-        # Fallback locations
-        for pid in project_ids:
-            possible_paths.extend([
-                Path("/data_3tb/shared/rna-seq-pipeline/config/samples") / f"{pid}.tsv",
-                self.rnaseq_output.parent / "config" / "samples" / f"{pid}.tsv",
-                Path("/home/ygkim/ngs-pipeline/rna-seq-pipeline/config/samples") / f"{pid}.tsv",
-            ])
-        
-        sample_sheet_path = None
-        for path in possible_paths:
-            if path.exists():
-                sample_sheet_path = path
-                break
-        
+        # Highest priority: exact sample sheet path from the RNA-seq project config
+        # (GEO-sourced projects declare this directly via `sample_sheet:`)
+        sample_sheet_path = self.config.get('sample_sheet_path')
+        if sample_sheet_path:
+            sample_sheet_path = Path(sample_sheet_path)
+            if not sample_sheet_path.exists():
+                sample_sheet_path = None
+
         if not sample_sheet_path:
-            print(f"\n⚠️  Sample sheet not found. Tried:")
+            # Get sample sheet directory from config or use defaults
+            sample_sheet_dir = self.config.get('sample_sheet_dir')
+
+            # Convert project_id: try both with hyphens and underscores
+            # (e.g., "mouse-chd8" -> try both "mouse-chd8.tsv" and "mouse_chd8.tsv")
+            project_ids = [self.project_id, self.project_id.replace('-', '_')]
+
+            # Try multiple possible locations for sample sheet
+            possible_paths = []
+
+            # First priority: config specified directory
+            if sample_sheet_dir:
+                for pid in project_ids:
+                    possible_paths.append(Path(sample_sheet_dir) / f"{pid}.tsv")
+
+            # Fallback locations
+            for pid in project_ids:
+                possible_paths.extend([
+                    Path("/data_3tb/shared/rna-seq-pipeline/config/samples") / f"{pid}.tsv",
+                    self.rnaseq_output.parent / "config" / "samples" / f"{pid}.tsv",
+                    Path("/home/ygkim/ngs-pipeline/rna-seq-pipeline/config/samples") / f"{pid}.tsv",
+                ])
+
             for path in possible_paths:
-                print(f"    - {path}")
-            print("You'll need to create metadata manually for DE analysis")
-            return None
-        
+                if path.exists():
+                    sample_sheet_path = path
+                    break
+
+            if not sample_sheet_path:
+                print(f"\n⚠️  Sample sheet not found. Tried:")
+                if self.config.get('sample_sheet_path'):
+                    print(f"    - {self.config['sample_sheet_path']} (from project config, missing)")
+                for path in possible_paths:
+                    print(f"    - {path}")
+                print("You'll need to create metadata manually for DE analysis")
+                return None
+
         print(f"\n📝 Generating metadata from sample sheet...")
         print(f"  Source: {sample_sheet_path}")
-        
-        # Read sample sheet
-        df = pd.read_csv(sample_sheet_path, sep='\t')
+
+        # Read sample sheet (comma-delimited GEO sample sheets vs legacy tab-delimited ones)
+        sep = ',' if sample_sheet_path.suffix.lower() == '.csv' else '\t'
+        df = pd.read_csv(sample_sheet_path, sep=sep)
         
         # Create metadata for DE analysis (sample_id, condition, replicate)
         metadata_cols = ['sample_id', 'condition', 'replicate']
@@ -229,8 +240,12 @@ class PipelineBridge:
             species = "mouse"
         elif _species_raw.lower().startswith("homo") or _species_raw.lower() == "human":
             species = "human"
+        elif _species_raw.lower().startswith("rattus") or _species_raw.lower() == "rat":
+            species = "rat"
         elif "mouse" in self.project_id.lower() or "mus" in self.project_id.lower():
             species = "mouse"
+        elif "rat" in self.project_id.lower():
+            species = "rat"
         else:
             species = "human"  # safe default
 
@@ -238,7 +253,8 @@ class PipelineBridge:
         # falling back to the first condition if none match.
         _control_patterns = ('wildtype', 'wild_type', 'wt', 'control', 'ctrl',
                               'normal', 'vehicle', 'mock', 'untreated',
-                              'scramble', 'sham', 'naive')
+                              'scramble', 'sham', 'naive', 'uninjured',
+                              'unwounded', 'baseline')
         control_condition = next(
             (c for c in conditions
              if c.lower().replace('-', '_').replace(' ', '_') in _control_patterns

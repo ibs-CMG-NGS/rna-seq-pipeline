@@ -94,6 +94,9 @@ def convert_featurecounts_to_clean_matrix(input_file, output_file):
         for line in data_lines:
             fields = line.split('\t')
             selected_fields = [fields[i] for i in keep_indices]
+            # Strip Ensembl gene ID version suffix (e.g. ENSMUSG00000102693.2 -> ENSMUSG00000102693)
+            # so IDs match the versionless keys expected by AnnotationDbi/org.*.eg.db downstream.
+            selected_fields[0] = selected_fields[0].split('.')[0]
             out.write(','.join(selected_fields) + '\n')
     
     # Calculate simple statistics
