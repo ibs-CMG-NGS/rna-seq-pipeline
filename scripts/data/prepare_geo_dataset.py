@@ -77,6 +77,14 @@ DEFAULTS = {
         "genome_build":     "mRatBN7.2",
         "bed":              "",
     },
+    "marmoset_mCalJac1": {
+        "star_index":       "/media/ngs/MainStorage/genome/marmoset_mCalJac1/Star_Index",
+        "annotation_gtf":   "/media/ngs/MainStorage/genome/marmoset_mCalJac1/Callithrix_jacchus.mCalJac1.pat.X.112.gtf",
+        "annotation_source": "Ensembl",
+        "annotation_release": "112",
+        "genome_build":     "mCalJac1",
+        "bed":              "",
+    },
 }
 
 STAR_BIN   = "/home/ngs/program/anaconda3/envs/rna-seq-pipeline/bin/STAR"
@@ -531,7 +539,7 @@ def parse_args():
     ap.add_argument("--fastq-dir",    required=True,  type=Path, help="FASTQ 파일 디렉토리")
     ap.add_argument("--outdir",       required=True,  type=Path, help="출력 디렉토리")
     ap.add_argument("--project-name", default="",     help="프로젝트 이름 suffix (예: stroke-mouse)")
-    ap.add_argument("--species",      default="mouse", choices=["mouse","human","rat","other"])
+    ap.add_argument("--species",      default="mouse", choices=["mouse","human","rat","marmoset","other"])
     ap.add_argument("--genome-build", default="",     help="GRCm39 / GRCh38 등")
     ap.add_argument("--star-index",   default="",     help="STAR index 경로")
     ap.add_argument("--annotation-gtf", default="",  help="GTF 파일 경로")
@@ -573,6 +581,7 @@ def main():
             "mouse": "GRCm39",
             "human": "GRCh38",
             "rat": "mRatBN7.2",
+            "marmoset": "mCalJac1",
         }.get(args.species, "GRCh38")
     apply_genome_defaults(args)
 

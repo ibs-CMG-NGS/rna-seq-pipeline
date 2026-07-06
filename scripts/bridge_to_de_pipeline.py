@@ -254,7 +254,7 @@ class PipelineBridge:
         _control_patterns = ('wildtype', 'wild_type', 'wt', 'control', 'ctrl',
                               'normal', 'vehicle', 'mock', 'untreated',
                               'scramble', 'sham', 'naive', 'uninjured',
-                              'unwounded', 'baseline')
+                              'unwounded', 'baseline', 'contra', 'contralateral')
         control_condition = next(
             (c for c in conditions
              if c.lower().replace('-', '_').replace(' ', '_') in _control_patterns

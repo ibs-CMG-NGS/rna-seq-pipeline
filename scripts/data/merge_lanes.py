@@ -80,6 +80,14 @@ SPECIES_DEFAULTS = {
         "star_index": "/media/ngs/MainStorage/genome/rat_mRatBN7.2/Star_Index",
         "annotation_gtf": "/media/ngs/MainStorage/genome/rat_mRatBN7.2/Rattus_norvegicus.mRatBN7.2.112.gtf",
     },
+    "marmoset": {
+        "genome_build": "mCalJac1",
+        "annotation_source": "Ensembl",
+        "annotation_release": "112",
+        "genome_dir": "/media/ngs/MainStorage/genome/marmoset_mCalJac1",
+        "star_index": "/media/ngs/MainStorage/genome/marmoset_mCalJac1/Star_Index",
+        "annotation_gtf": "/media/ngs/MainStorage/genome/marmoset_mCalJac1/Callithrix_jacchus.mCalJac1.pat.X.112.gtf",
+    },
 }
 
 RESULTS_BASE = "/media/ngs/MainStorage/ygkim/2026/01_RESULTS"
@@ -96,7 +104,7 @@ def parse_args():
     p.add_argument("output_dir", help="병합 파일 및 샘플시트 출력 디렉토리")
     p.add_argument("--gse",           default=None, help="GEO 시리즈 ID (예: GSE173544)")
     p.add_argument("--project-name",  default=None, help="프로젝트 이름 (예: stroke-mouse)")
-    p.add_argument("--species",       default="mouse", choices=["mouse","human","rat"],
+    p.add_argument("--species",       default="mouse", choices=["mouse","human","rat","marmoset"],
                    help="종 (기본: mouse)")
     p.add_argument("--genome-build",  default=None, help="genome build 오버라이드")
     p.add_argument("--layout",         default="paired", choices=["paired", "single"],
