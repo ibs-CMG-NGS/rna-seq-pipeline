@@ -87,11 +87,32 @@ star_memory_gb: 35  # Memory limit per STAR job in GB (adjust based on available
 star_sort_memory_bytes: 30000000000  # RAM limit for BAM sorting (30GB)
 gzipped_fastq: true  # Whether input FASTQ files are gzipped
 
+# STAR alignment filter parameters (optional)
+# 미설정 시 STAR 기본값으로 실행 (하위 호환)
+# 기본값: --outFilterMultimapNmax 10, --outFilterMismatchNmax 10
+# cross-species 메타 분석 시 데이터셋 간 통일 권장
+# star_params: "--outFilterMultimapNmax 20 --alignSJoverhangMin 8 --alignSJDBoverhangMin 1"
+star_params: ""
+
 # === Quantification Parameters ===
 featurecounts_threads: 8  # Number of threads for featureCounts
 feature_type: "exon"  # Feature type to count
 attribute_type: "gene_id"  # GTF attribute to use as feature ID
 strandedness: 0  # 0=unstranded, 1=stranded (forward), 2=stranded (reverse) - 시퀀싱 프로토콜 확인 필요
+
+# featureCounts extra parameters (optional)
+# 미설정 시 paired-end 기본값: --countReadPairs -B -C
+#   --countReadPairs: fragment(read pair) 단위로 집계 (미포함 시 read/mate 단위로 집계되어 카운트가 약 2배로 부풀려짐)
+#   -B: 양쪽 mate가 모두 정렬된 read pair만 카운트
+#   -C: chimeric fragment 제외
+# featurecounts_params: "--countReadPairs -B -C"
+featurecounts_params: ""
+
+# QC 종합 평가(PASS/WARN/FAIL) 임계값 (optional, 미설정 시 스크립트 내장 기본값 사용)
+# qc_thresholds:
+#   min_uniquely_mapped_pct: 70.0  # STAR 고유 매핑률 하한 (FAIL)
+#   min_assignment_rate: 60.0      # featureCounts 할당률 하한 (FAIL)
+#   max_mismatch_rate: 2.0         # STAR mismatch rate 상한 (FAIL)
 
 # === QC Report Parameters ===
 generate_qc_report: true  # Generate HTML QC report

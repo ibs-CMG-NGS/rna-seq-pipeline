@@ -510,6 +510,7 @@ if IS_PAIRED:
             mem_gb=config.get("star_memory_gb", 35)  # Memory limit per STAR job (GB)
         params:
             out_prefix=lambda wildcards: f"{ALIGNED_DIR}/{wildcards.sample}/",
+            extra=config.get("star_params", ""),
         shell:
             """
             STAR --runThreadN {threads} \
@@ -519,7 +520,8 @@ if IS_PAIRED:
                  --outFileNamePrefix {params.out_prefix} \
                  --outSAMtype BAM SortedByCoordinate \
                  --limitBAMsortRAM {config[star_sort_memory_bytes]} \
-                 --outBAMsortingThreadN {threads} > {log} 2>&1
+                 --outBAMsortingThreadN {threads} \
+                 {params.extra} > {log} 2>&1
             """
 else:
     rule star_align:
@@ -535,6 +537,7 @@ else:
             mem_gb=config.get("star_memory_gb", 35)  # Memory limit per STAR job (GB)
         params:
             out_prefix=lambda wildcards: f"{ALIGNED_DIR}/{wildcards.sample}/",
+            extra=config.get("star_params", ""),
         shell:
             """
             STAR --runThreadN {threads} \
@@ -544,7 +547,8 @@ else:
                  --outFileNamePrefix {params.out_prefix} \
                  --outSAMtype BAM SortedByCoordinate \
                  --limitBAMsortRAM {config[star_sort_memory_bytes]} \
-                 --outBAMsortingThreadN {threads} > {log} 2>&1
+                 --outBAMsortingThreadN {threads} \
+                 {params.extra} > {log} 2>&1
             """
 
 # --- 6. 유전자 발현량 계산 (featureCounts) 규칙 ---
@@ -555,13 +559,14 @@ rule featurecounts_quant:
         counts=f"{COUNTS_DIR}/counts_matrix.txt",
         summary=f"{COUNTS_DIR}/counts_matrix.txt.summary"
     params:
-        paired_flag="-p" if IS_PAIRED else ""
+        paired_flag="-p" if IS_PAIRED else "",
+        extra=config.get("featurecounts_params", "--countReadPairs -B -C" if IS_PAIRED else "")
     log:
         f"{LOGS_DIR}/featurecounts.log"
     threads: config["featurecounts_threads"]
     shell:
         f"""
-        featureCounts -T {{threads}} {{params.paired_flag}} \
+        featureCounts -T {{threads}} {{params.paired_flag}} {{params.extra}} \
                       -t {{config[feature_type]}} \
                       -g {{config[attribute_type]}} \
                       -s {{config[strandedness]}} \

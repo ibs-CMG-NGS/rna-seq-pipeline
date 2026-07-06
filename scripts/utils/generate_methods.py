@@ -301,7 +301,8 @@ def build_methods_md(config: dict, versions: dict, qc_summary: dict,
     strand    = config.get("strandedness", 0)
     strand_labels = {0: "unstranded (0)", 1: "forward-stranded (1)", 2: "reverse-stranded (2)"}
     strand_str = strand_labels.get(strand, str(strand))
-    fc_params = config.get("featurecounts_params", "-p -B -C")
+    is_paired = config.get("layout", "paired") != "single"
+    fc_params = config.get("featurecounts_params", "--countReadPairs -B -C" if is_paired else "")
     threads_fc = config.get("featurecounts_threads", 8)
 
     p(f"Gene-level read counts were quantified from aligned BAM files using "
@@ -310,7 +311,8 @@ def build_methods_md(config: dict, versions: dict, qc_summary: dict,
       f"(`{annotation}`).")
     blank()
     flag_desc = {
-        "-p":  "Paired-end mode (count fragment, not read)",
+        "-p":  "Paired-end input (does not by itself count fragments — see --countReadPairs)",
+        "--countReadPairs": "Count fragments (read pairs), not individual reads",
         "-B":  "Only count read pairs with both ends aligned",
         "-C":  "Exclude chimeric fragments",
         "--fracOverlap": "Minimum fractional overlap required",
@@ -323,6 +325,8 @@ def build_methods_md(config: dict, versions: dict, qc_summary: dict,
         ["Strandedness (`-s`)",   strand_str,       "Library strand protocol"],
         [f"Threads (`-T`)",       str(threads_fc),  ""],
     ]
+    if is_paired:
+        fc_rows.append(["`-p`", "—", flag_desc["-p"]])
     for flag in fc_params.strip().split():
         fc_rows.append([f"`{flag}`", "—", flag_desc.get(flag, "")])
     table(["Parameter", "Value", "Description"], fc_rows)
