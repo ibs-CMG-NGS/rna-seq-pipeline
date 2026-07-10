@@ -5,13 +5,13 @@
 # 파일 형식: Tab-separated values (TSV)
 # 첫 번째 행은 헤더입니다.
 
-sample_id	condition	replicate	fastq_r1	fastq_r2	notes
-sample1	control	1	data/raw/sample1_R1.fastq.gz	data/raw/sample1_R2.fastq.gz	Control group replicate 1
-sample2	control	2	data/raw/sample2_R1.fastq.gz	data/raw/sample2_R2.fastq.gz	Control group replicate 2
-sample3	control	3	data/raw/sample3_R1.fastq.gz	data/raw/sample3_R2.fastq.gz	Control group replicate 3
-sample4	treated	1	data/raw/sample4_R1.fastq.gz	data/raw/sample4_R2.fastq.gz	Treatment group replicate 1
-sample5	treated	2	data/raw/sample5_R1.fastq.gz	data/raw/sample5_R2.fastq.gz	Treatment group replicate 2
-sample6	treated	3	data/raw/sample6_R1.fastq.gz	data/raw/sample6_R2.fastq.gz	Treatment group replicate 3
+sample_id	condition	replicate	fastq_r1	fastq_r2	library_prep	read_length	instrument_model	RIN	notes
+sample1	control	1	data/raw/sample1_R1.fastq.gz	data/raw/sample1_R2.fastq.gz	poly-A	150	NovaSeq 6000		Control group replicate 1
+sample2	control	2	data/raw/sample2_R1.fastq.gz	data/raw/sample2_R2.fastq.gz	poly-A	150	NovaSeq 6000		Control group replicate 2
+sample3	control	3	data/raw/sample3_R1.fastq.gz	data/raw/sample3_R2.fastq.gz	poly-A	150	NovaSeq 6000		Control group replicate 3
+sample4	treated	1	data/raw/sample4_R1.fastq.gz	data/raw/sample4_R2.fastq.gz	poly-A	150	NovaSeq 6000		Treatment group replicate 1
+sample5	treated	2	data/raw/sample5_R1.fastq.gz	data/raw/sample5_R2.fastq.gz	poly-A	150	NovaSeq 6000		Treatment group replicate 2
+sample6	treated	3	data/raw/sample6_R1.fastq.gz	data/raw/sample6_R2.fastq.gz	poly-A	150	NovaSeq 6000		Treatment group replicate 3
 
 # 컬럼 설명:
 # ── 필수 컬럼 ──────────────────────────────────────────────────────────────
@@ -29,8 +29,13 @@ sample6	treated	3	data/raw/sample6_R1.fastq.gz	data/raw/sample6_R2.fastq.gz	Trea
 # - batch:      실험 배치 번호 (예: batch1, batch2) — batch correction용
 # - 기타:       임의의 컬럼을 추가하면 자동으로 분석 축으로 사용됨
 #
-# ── 기술적 컬럼 (분석 축에서 자동 제외됨) ────────────────────────────────
-# - notes:      추가 메모 (자유 텍스트)
+# ── 기술적 메타데이터 컬럼 (메타 분석 batch 보정용, 분석 축에서 자동 제외됨) ─────
+# - library_prep:    라이브러리 제조 방식: poly-A / ribo-depletion
+#                    (혼용 시 lncRNA/intron 영역에서 강한 batch effect 발생 — 반드시 기록)
+# - read_length:     시퀀싱 read 길이 (bp): 50 / 100 / 150 / 200 등
+# - instrument_model: 시퀀서 기종: NovaSeq 6000 / NextSeq 500 / HiSeq 2500 등
+# - RIN:             RNA Integrity Number (0–10, 선택 입력)
+# - notes:           추가 메모 (자유 텍스트)
 # - fastq_r1/r2, replicate: 파이프라인 내부 사용
 
 # 사용 예시:

@@ -289,8 +289,10 @@ def check_strandedness(r1: Path, r2: Path, star_index: str, bed: str,
                 p2 = subprocess.Popen(["head", f"-{lines}"], stdin=p1.stdout, stdout=subprocess.PIPE)
                 p3 = subprocess.Popen(["gzip"], stdin=p2.stdout, stdout=fout)
                 p1.stdout.close()
-                p2.communicate()
+                p2.stdout.close()  # p3가 이 파이프를 읽으므로 부모는 참조를 놓아야 함 (안 그러면 p3와 읽기 경합 -> 서브셋 파일 잘림)
                 p3.communicate()
+                p2.wait()
+                p1.wait()
 
         # STAR 정렬
         print(f"[strandedness] STAR 정렬 중 (index: {star_index}) ...")
