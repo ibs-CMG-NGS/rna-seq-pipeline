@@ -1,0 +1,16 @@
+sample_id	condition	replicate	fastq_r1	fastq_r2
+h_RNA_Cont_1	Cont	1	/data_3tb/shared/2026-06-hiy-human-rna-raw/h_RNA_Cont_1_1.fastq.gz	/data_3tb/shared/2026-06-hiy-human-rna-raw/h_RNA_Cont_1_2.fastq.gz
+h_RNA_Cont_2	Cont	2	/data_3tb/shared/2026-06-hiy-human-rna-raw/h_RNA_Cont_2_1.fastq.gz	/data_3tb/shared/2026-06-hiy-human-rna-raw/h_RNA_Cont_2_2.fastq.gz
+h_RNA_Cont_3	Cont	3	/data_3tb/shared/2026-06-hiy-human-rna-raw/h_RNA_Cont_3_1.fastq.gz	/data_3tb/shared/2026-06-hiy-human-rna-raw/h_RNA_Cont_3_2.fastq.gz
+h_RNA_24h_1	24h	1	/data_3tb/shared/2026-06-hiy-human-rna-raw/h_RNA_24h_1_1.fastq.gz	/data_3tb/shared/2026-06-hiy-human-rna-raw/h_RNA_24h_1_2.fastq.gz
+h_RNA_24h_2	24h	2	/data_3tb/shared/2026-06-hiy-human-rna-raw/h_RNA_24h_2_1.fastq.gz	/data_3tb/shared/2026-06-hiy-human-rna-raw/h_RNA_24h_2_2.fastq.gz
+h_RNA_24h_3	24h	3	/data_3tb/shared/2026-06-hiy-human-rna-raw/h_RNA_24h_3_1.fastq.gz	/data_3tb/shared/2026-06-hiy-human-rna-raw/h_RNA_24h_3_2.fastq.gz
+h_RNA_48h_1	48h	1	/data_3tb/shared/2026-06-hiy-human-rna-raw/h_RNA_48h_1_1.fastq.gz	/data_3tb/shared/2026-06-hiy-human-rna-raw/h_RNA_48h_1_2.fastq.gz
+h_RNA_48h_2	48h	2	/data_3tb/shared/2026-06-hiy-human-rna-raw/h_RNA_48h_2_1.fastq.gz	/data_3tb/shared/2026-06-hiy-human-rna-raw/h_RNA_48h_2_2.fastq.gz
+h_RNA_48h_3	48h	3	/data_3tb/shared/2026-06-hiy-human-rna-raw/h_RNA_48h_3_1.fastq.gz	/data_3tb/shared/2026-06-hiy-human-rna-raw/h_RNA_48h_3_2.fastq.gz
+h_RNA_D1_1	D1	1	/data_3tb/shared/2026-06-hiy-human-rna-raw/h_RNA_D1_1_1.fastq.gz	/data_3tb/shared/2026-06-hiy-human-rna-raw/h_RNA_D1_1_2.fastq.gz
+h_RNA_D1_2	D1	2	/data_3tb/shared/2026-06-hiy-human-rna-raw/h_RNA_D1_2_1.fastq.gz	/data_3tb/shared/2026-06-hiy-human-rna-raw/h_RNA_D1_2_2.fastq.gz
+h_RNA_D1_3	D1	3	/data_3tb/shared/2026-06-hiy-human-rna-raw/h_RNA_D1_3_1.fastq.gz	/data_3tb/shared/2026-06-hiy-human-rna-raw/h_RNA_D1_3_2.fastq.gz
+h_RNA_D3_1	D3	1	/data_3tb/shared/2026-06-hiy-human-rna-raw/h_RNA_D3_1_1.fastq.gz	/data_3tb/shared/2026-06-hiy-human-rna-raw/h_RNA_D3_1_2.fastq.gz
+h_RNA_D3_2	D3	2	/data_3tb/shared/2026-06-hiy-human-rna-raw/h_RNA_D3_2_1.fastq.gz	/data_3tb/shared/2026-06-hiy-human-rna-raw/h_RNA_D3_2_2.fastq.gz
+h_RNA_D3_3	D3	3	/data_3tb/shared/2026-06-hiy-human-rna-raw/h_RNA_D3_3_1.fastq.gz	/data_3tb/shared/2026-06-hiy-human-rna-raw/h_RNA_D3_3_2.fastq.gz

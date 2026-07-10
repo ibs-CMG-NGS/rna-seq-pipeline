@@ -1,0 +1,16 @@
+sample_id	condition	replicate	fastq_r1	fastq_r2
+JHL_1D_1_S23	D1	1	/data_3tb/shared/output/mouse-h2o2-astrocyte-2026/intermediate/trimmed/JHL_1D_1_S23_1.fastq.gz	/data_3tb/shared/output/mouse-h2o2-astrocyte-2026/intermediate/trimmed/JHL_1D_1_S23_2.fastq.gz
+JHL_1D_2_S24	D1	2	/data_3tb/shared/output/mouse-h2o2-astrocyte-2026/intermediate/trimmed/JHL_1D_2_S24_1.fastq.gz	/data_3tb/shared/output/mouse-h2o2-astrocyte-2026/intermediate/trimmed/JHL_1D_2_S24_2.fastq.gz
+JHL_1D_3_S25	D1	3	/data_3tb/shared/output/mouse-h2o2-astrocyte-2026/intermediate/trimmed/JHL_1D_3_S25_1.fastq.gz	/data_3tb/shared/output/mouse-h2o2-astrocyte-2026/intermediate/trimmed/JHL_1D_3_S25_2.fastq.gz
+JHL_24h_1_S26	24h	1	/data_3tb/shared/output/mouse-h2o2-astrocyte-2026/intermediate/trimmed/JHL_24h_1_S26_1.fastq.gz	/data_3tb/shared/output/mouse-h2o2-astrocyte-2026/intermediate/trimmed/JHL_24h_1_S26_2.fastq.gz
+JHL_24h_2_S27	24h	2	/data_3tb/shared/output/mouse-h2o2-astrocyte-2026/intermediate/trimmed/JHL_24h_2_S27_1.fastq.gz	/data_3tb/shared/output/mouse-h2o2-astrocyte-2026/intermediate/trimmed/JHL_24h_2_S27_2.fastq.gz
+JHL_24h_3_S28	24h	3	/data_3tb/shared/output/mouse-h2o2-astrocyte-2026/intermediate/trimmed/JHL_24h_3_S28_1.fastq.gz	/data_3tb/shared/output/mouse-h2o2-astrocyte-2026/intermediate/trimmed/JHL_24h_3_S28_2.fastq.gz
+JHL_3D_1_S32	D3	1	/data_3tb/shared/output/mouse-h2o2-astrocyte-2026/intermediate/trimmed/JHL_3D_1_S32_1.fastq.gz	/data_3tb/shared/output/mouse-h2o2-astrocyte-2026/intermediate/trimmed/JHL_3D_1_S32_2.fastq.gz
+JHL_3D_2_S33	D3	2	/data_3tb/shared/output/mouse-h2o2-astrocyte-2026/intermediate/trimmed/JHL_3D_2_S33_1.fastq.gz	/data_3tb/shared/output/mouse-h2o2-astrocyte-2026/intermediate/trimmed/JHL_3D_2_S33_2.fastq.gz
+JHL_3D_3_S34	D3	3	/data_3tb/shared/output/mouse-h2o2-astrocyte-2026/intermediate/trimmed/JHL_3D_3_S34_1.fastq.gz	/data_3tb/shared/output/mouse-h2o2-astrocyte-2026/intermediate/trimmed/JHL_3D_3_S34_2.fastq.gz
+JHL_48h_1_S29	48h	1	/data_3tb/shared/output/mouse-h2o2-astrocyte-2026/intermediate/trimmed/JHL_48h_1_S29_1.fastq.gz	/data_3tb/shared/output/mouse-h2o2-astrocyte-2026/intermediate/trimmed/JHL_48h_1_S29_2.fastq.gz
+JHL_48h_2_S30	48h	2	/data_3tb/shared/output/mouse-h2o2-astrocyte-2026/intermediate/trimmed/JHL_48h_2_S30_1.fastq.gz	/data_3tb/shared/output/mouse-h2o2-astrocyte-2026/intermediate/trimmed/JHL_48h_2_S30_2.fastq.gz
+JHL_48h_3_S31	48h	3	/data_3tb/shared/output/mouse-h2o2-astrocyte-2026/intermediate/trimmed/JHL_48h_3_S31_1.fastq.gz	/data_3tb/shared/output/mouse-h2o2-astrocyte-2026/intermediate/trimmed/JHL_48h_3_S31_2.fastq.gz
+JHL_Con1_S20	Control	1	/data_3tb/shared/output/mouse-h2o2-astrocyte-2026/intermediate/trimmed/JHL_Con1_S20_1.fastq.gz	/data_3tb/shared/output/mouse-h2o2-astrocyte-2026/intermediate/trimmed/JHL_Con1_S20_2.fastq.gz
+JHL_Con2_S21	Control	2	/data_3tb/shared/output/mouse-h2o2-astrocyte-2026/intermediate/trimmed/JHL_Con2_S21_1.fastq.gz	/data_3tb/shared/output/mouse-h2o2-astrocyte-2026/intermediate/trimmed/JHL_Con2_S21_2.fastq.gz
+JHL_Con3_S22	Control	3	/data_3tb/shared/output/mouse-h2o2-astrocyte-2026/intermediate/trimmed/JHL_Con3_S22_1.fastq.gz	/data_3tb/shared/output/mouse-h2o2-astrocyte-2026/intermediate/trimmed/JHL_Con3_S22_2.fastq.gz

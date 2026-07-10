@@ -1,0 +1,69 @@
+# 2026-06 Hiy Human RNA-seq
+# Case-B reprocessing: reuses existing STAR BAMs from the original server run,
+# only re-runs featurecounts_quant onward with the --countReadPairs fix.
+# Species: human  Genome: GRCh38
+# Conditions: Cont, 24h, 48h, D1, D3 (3 replicates each)
+#
+# Original run used annotation_gtf: /data_3tb/shared/rna-seq-pipeline/genome/human_GRCh38/genes.ucsc.gtf
+# That exact file is not available on this server; substituted with local GENCODE v45
+# (per user decision 2026-07-09). Gene IDs in the recomputed counts_matrix.txt will be
+# versioned GENCODE ENSG IDs, which may differ from the original UCSC-based IDs already
+# used in downstream DE_GO/GO enrichment outputs.
+
+project_id: 2026-06-hiy-human-rna
+project_name: 2026-06 Hiy Human RNA-seq
+pipeline_type: rna-seq
+data_dir: /media/ngs/MainStorage/ygkim/2026/00_RAWDATA/2026-06-hiy-human-rna-raw
+raw_data_subdir: ''
+use_sample_sheet: true
+sample_sheet: config/samples/2026-06-hiy-human-rna.tsv
+use_standard_structure: true
+base_results_dir: /media/ngs/MainStorage/ygkim/2026/01_RESULTS
+results_dir: /media/ngs/MainStorage/ygkim/2026/01_RESULTS/2026-06-hiy-human-rna
+logs_dir: /media/ngs/MainStorage/ygkim/2026/01_RESULTS/2026-06-hiy-human-rna/logs
+genome_dir: /media/ngs/MainStorage/genome/human_GRCh38
+genome_fasta: /media/ngs/MainStorage/genome/human_GRCh38/GRCh38.primary_assembly.genome.fa
+annotation_gtf: /media/ngs/MainStorage/genome/human_GRCh38/gencode.v45.primary_assembly.annotation.gtf
+star_index: /media/ngs/MainStorage/genome/human_GRCh38/star_index_GRCh38
+species: human
+genome_build: GRCh38
+adapter_r1: AGATCGGAAGAGCACACGTCTGAACTCCAGTCA
+adapter_r2: AGATCGGAAGAGCGTCGTGTAGGGAAAGAGTGT
+quality_cutoff: 20
+min_read_length: 20
+fastqc_threads: 2
+cutadapt_threads: 4
+star_threads: 8
+star_memory_gb: 35
+star_sort_memory_bytes: 30000000000
+gzipped_fastq: true
+star_params: "--outFilterMultimapNmax 20 --alignSJoverhangMin 8 --alignSJDBoverhangMin 1"
+featurecounts_threads: 8
+feature_type: exon
+attribute_type: gene_id
+strandedness: 0
+featurecounts_params: "--countReadPairs -B -C"
+generate_qc_report: true
+generate_multiqc: true
+qc_report_filename: qc_report.html
+qc_top_genes: 10
+fastqc_evaluation:
+  enabled: true
+  min_total_sequences: 5000000
+  min_gc_content: 35
+  max_gc_content: 65
+  min_median_quality: 28
+  min_lower_quartile: 20
+  min_q30_percentage: 75
+  max_n_content: 5.0
+  critical_n_content: 10.0
+  max_adapter_trimmed: 1.0
+  warn_adapter_raw: 10.0
+  evaluation_report: fastqc_evaluation.txt
+  evaluation_json: fastqc_evaluation.json
+qc_thresholds:
+  min_uniquely_mapped_pct: 70.0
+  min_assignment_rate: 60.0
+  max_mismatch_rate: 2.0
+threads: 8
+memory_gb: 64
