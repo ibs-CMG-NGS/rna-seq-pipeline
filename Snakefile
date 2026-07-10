@@ -560,7 +560,7 @@ rule featurecounts_quant:
         summary=f"{COUNTS_DIR}/counts_matrix.txt.summary"
     params:
         paired_flag="-p" if IS_PAIRED else "",
-        extra=config.get("featurecounts_params", "--countReadPairs -B -C" if IS_PAIRED else "")
+        extra=config.get("featurecounts_params") or ("--countReadPairs -B -C" if IS_PAIRED else "")
     log:
         f"{LOGS_DIR}/featurecounts.log"
     threads: config["featurecounts_threads"]

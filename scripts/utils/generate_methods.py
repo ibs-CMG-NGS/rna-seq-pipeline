@@ -302,7 +302,7 @@ def build_methods_md(config: dict, versions: dict, qc_summary: dict,
     strand_labels = {0: "unstranded (0)", 1: "forward-stranded (1)", 2: "reverse-stranded (2)"}
     strand_str = strand_labels.get(strand, str(strand))
     is_paired = config.get("layout", "paired") != "single"
-    fc_params = config.get("featurecounts_params", "--countReadPairs -B -C" if is_paired else "")
+    fc_params = config.get("featurecounts_params") or ("--countReadPairs -B -C" if is_paired else "")
     threads_fc = config.get("featurecounts_threads", 8)
 
     p(f"Gene-level read counts were quantified from aligned BAM files using "
