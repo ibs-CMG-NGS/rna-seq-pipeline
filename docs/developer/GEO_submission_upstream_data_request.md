@@ -12,8 +12,9 @@
 ### 관련 문서
 
 - PYM-specific 요청: [`2026-04-pym-rna_GEO_data_request.md`](./2026-04-pym-rna_GEO_data_request.md)
-- Upstream 생산자 가이드: [`../guides/GEO_bundle_producer_guide.md`](../guides/GEO_bundle_producer_guide.md)
-- Header templates: [`../../templates/geo_bundle/`](../../templates/geo_bundle/)
+- Dry-lab 생산자 가이드: [`../user/GEO_DRYLAB_BUNDLE_GUIDE.md`](../user/GEO_DRYLAB_BUNDLE_GUIDE.md)
+- Dry-lab exporter (20_drylab header/field 정의): [`../../scripts/geo/export_drylab_bundle.py`](../../scripts/geo/export_drylab_bundle.py)
+- Wet-lab(10_wetlab) header template: NGS QC LIMS 측에서 관리 (이 저장소에 없음)
 
 ---
 

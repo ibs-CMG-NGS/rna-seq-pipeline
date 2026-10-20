@@ -5,7 +5,7 @@
 - 대상 프로젝트: `2026-04-pym-rna` (bulk RNA-seq)
 - 요청 대상: NGS QC LIMS, 2차-3차 분석 파이프라인
 - 상위 계약 문서: [`GEO_submission_upstream_data_request.md`](./GEO_submission_upstream_data_request.md)
-- 생산자 가이드: [`../guides/GEO_bundle_producer_guide.md`](../guides/GEO_bundle_producer_guide.md)
+- Dry-lab 생산자 가이드: [`../user/GEO_DRYLAB_BUNDLE_GUIDE.md`](../user/GEO_DRYLAB_BUNDLE_GUIDE.md)
 
 ---
 
