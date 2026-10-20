@@ -332,6 +332,13 @@ STAR_INDEX = config.get("star_index", config.get("STAR_INDEX", ""))
 ANNOTATION_GTF = config.get("annotation_gtf", config.get("genes_gtf", config.get("ANNOTATION_GTF", "")))
 
 
+# GEO 제출용 bundle 설정 (docs/user/GEO_DRYLAB_BUNDLE_GUIDE.md)
+GEO_BUNDLE_CFG = config.get("geo_bundle") or {}
+if USE_STANDARD:
+    GEO_BUNDLE_DIR = f"{PROJECT_DIR}/geo_submission"
+    GEO_BUNDLE_FLAG = f"{GEO_BUNDLE_DIR}/.geo_bundle_v{GEO_BUNDLE_CFG.get('version', 1)}.done"
+
+
 # --- 2. 파이프라인의 최종 목표 정의 (Rule all) ---
 # QC 리포트 생성 여부에 따라 최종 목표 설정
 def get_all_targets():
@@ -360,6 +367,11 @@ def get_all_targets():
 
         # Methods section (always generated)
         targets.append(f"{RESULTS_DIR}/methods_section.md")
+
+        # GEO 제출용 dry-lab bundle (opt-in: geo_bundle.enabled: true)
+        # 미설정 프로젝트도 `snakemake ... geo_bundle` 로 단독 실행 가능
+        if GEO_BUNDLE_CFG.get("enabled", False):
+            targets.append(GEO_BUNDLE_FLAG)
 
         # Google Drive 업로드 (project_summary만 rclone copy — 기존 파일 삭제 없음)
         # upload.gdrive: false로 프로젝트별로 끌 수 있음 (기본값 true)
@@ -768,6 +780,55 @@ rule generate_methods_section:
             --qc-json {input.qc_json} \
             > {log} 2>&1
         """
+
+
+# --- 13-b. GEO 제출용 dry-lab bundle (표준 구조 전용) ---
+# Output: {PROJECT_DIR}/geo_submission/geo_bundle_<project_id>_v<N>/
+# 완료 표시는 flag 파일로 한다: bundle 디렉토리를 output 으로 잡으면 재실행 시 Snakemake 가
+# 디렉토리를 지우므로, LIMS 가 넣은 10_wetlab/ 까지 삭제될 수 있다.
+# Raw FASTQ 전체를 스캔(MD5/SHA256/gzip/read count)하므로 수십 분 소요.
+if USE_STANDARD:
+    rule geo_bundle:
+        input:
+            counts  = f"{COUNTS_DIR}/counts_matrix.txt",
+            summary = f"{COUNTS_DIR}/counts_matrix.txt.summary",
+            qc_json = f"{RESULTS_DIR}/pipeline_qc_evaluation.json",
+            multiqc = ([f"{RESULTS_DIR}/multiqc_report.html"] if config.get("generate_multiqc", True) else []),
+        output:
+            flag = touch(GEO_BUNDLE_FLAG)
+        params:
+            out_dir   = GEO_BUNDLE_DIR,
+            version   = GEO_BUNDLE_CFG.get("version", 1),
+            prefix    = GEO_BUNDLE_CFG.get("sample_id_prefix", ""),
+            crosswalk = GEO_BUNDLE_CFG.get("crosswalk", ""),
+            extra     = GEO_BUNDLE_CFG.get("extra_args", ""),
+            snapshot  = f"{GEO_BUNDLE_DIR}/.config_snapshot.yaml",
+        threads: GEO_BUNDLE_CFG.get("threads", 4)
+        log:
+            f"{LOGS_DIR}/geo_bundle.log"
+        run:
+            import shlex
+            import yaml as _yaml
+            # --configfile 병합 결과(실제 사용된 파라미터)를 snapshot 으로 넘긴다
+            os.makedirs(params.out_dir, exist_ok=True)
+            with open(params.snapshot, "w") as fh:
+                _yaml.safe_dump(dict(config), fh, sort_keys=False, allow_unicode=True)
+            opts = [f"--bundle-version {params.version}", f"--threads {threads}"]
+            if params.prefix:
+                opts.append(f"--sample-id-prefix {shlex.quote(params.prefix)}")
+            if params.crosswalk:
+                opts.append(f"--crosswalk {shlex.quote(params.crosswalk)}")
+            for key, flag in (("instrument_model", "--instrument-model"), ("run_id", "--run-id"),
+                              ("operator", "--operator"), ("contact", "--contact")):
+                if GEO_BUNDLE_CFG.get(key):
+                    opts.append(f"{flag} {shlex.quote(str(GEO_BUNDLE_CFG[key]))}")
+            for item in GEO_BUNDLE_CFG.get("exclude", []) or []:
+                opts.append(f"--exclude {shlex.quote(item)}")
+            shell(
+                f"python3 scripts/geo/export_drylab_bundle.py "
+                f"--config {params.snapshot} --out-dir {params.out_dir} "
+                f"{' '.join(opts)} {params.extra} > {log} 2>&1"
+            )
 
 
 # --- 11-b. Google Drive 업로드 (project_summary만) ---
