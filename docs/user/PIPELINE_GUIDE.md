@@ -362,7 +362,7 @@ conda activate snakemake_env
 conda list | grep -E "cutadapt|fastqc|star|subread"
 
 # 도구가 없다면 설치
-conda install -c bioconda cutadapt fastqc star subread samtools
+conda install --override-channels -c conda-forge -c bioconda cutadapt fastqc star subread samtools
 ```
 
 ### QC 리포트가 생성되지 않을 때

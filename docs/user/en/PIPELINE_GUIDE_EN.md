@@ -257,7 +257,7 @@ conda activate rna-seq-pipeline
 conda list | grep -E "cutadapt|fastqc|star|subread"
 
 # Install missing tools
-conda install -c bioconda cutadapt fastqc star subread samtools
+conda install --override-channels -c conda-forge -c bioconda cutadapt fastqc star subread samtools
 ```
 
 ### FASTQ File Issues

@@ -7,7 +7,7 @@ name: rna-seq-pipeline
 channels:
   - conda-forge
   - bioconda
-  - defaults
+  - nodefaults
 
 dependencies:
   # Quality Control

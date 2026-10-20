@@ -3,6 +3,9 @@ logs/**/*.log
 logs/**/*.txt
 logs/**/*.err
 logs/**/*.out
+Log.out
+pipeline.log
+batch_logs/
 
 # Ignore results (comment out if you want to track results)
 results/
