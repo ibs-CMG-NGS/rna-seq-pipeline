@@ -336,7 +336,7 @@ ANNOTATION_GTF = config.get("annotation_gtf", config.get("genes_gtf", config.get
 GEO_BUNDLE_CFG = config.get("geo_bundle") or {}
 if USE_STANDARD:
     GEO_BUNDLE_DIR = f"{PROJECT_DIR}/geo_submission"
-    GEO_BUNDLE_FLAG = f"{GEO_BUNDLE_DIR}/.geo_bundle_v{GEO_BUNDLE_CFG.get('version', 1)}.done"
+    GEO_BUNDLE_FLAG = f"{GEO_BUNDLE_DIR}/.geo_bundle_v{int(GEO_BUNDLE_CFG.get('version', 1))}.done"
 
 
 # --- 2. 파이프라인의 최종 목표 정의 (Rule all) ---
@@ -798,12 +798,12 @@ if USE_STANDARD:
             flag = touch(GEO_BUNDLE_FLAG)
         params:
             out_dir   = GEO_BUNDLE_DIR,
-            version   = GEO_BUNDLE_CFG.get("version", 1),
+            version   = int(GEO_BUNDLE_CFG.get("version", 1)),
             prefix    = GEO_BUNDLE_CFG.get("sample_id_prefix", ""),
             crosswalk = GEO_BUNDLE_CFG.get("crosswalk", ""),
             extra     = GEO_BUNDLE_CFG.get("extra_args", ""),
             snapshot  = f"{GEO_BUNDLE_DIR}/.config_snapshot.yaml",
-        threads: GEO_BUNDLE_CFG.get("threads", 4)
+        threads: int(GEO_BUNDLE_CFG.get("threads", 4))  # --config 로 넘기면 str
         log:
             f"{LOGS_DIR}/geo_bundle.log"
         run:
