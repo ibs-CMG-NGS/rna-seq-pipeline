@@ -207,6 +207,20 @@ ENSMUSG00000086053,0,2,4,...
 
 Point `count_data_path` in your DE pipeline config to this file.
 
+### GEO Submission Bundle
+
+After analysis, generate the dry-lab bundle (`20_drylab`) for the GEO submission lead. Not part of the default `all` target.
+
+```bash
+snakemake --configfile config/projects/<project>.yaml --cores 8 geo_bundle \
+    --config 'geo_bundle={"sample_id_prefix":"PYM_","threads":6}'
+```
+
+- Output: `<results_dir>/geo_submission/geo_bundle_<project_id>_v<N>/`
+- FASTQ manifest (MD5/SHA256, gzip integrity, read counts), `counts.tsv`/`tpm.tsv`/`features.tsv`, `analysis_manifest.yaml`, `sample_qc.tsv`, checksums, automated validation report
+- Commit pipeline changes before exporting, otherwise the version is recorded as `<commit>-dirty`
+- Details (Korean): [GEO_DRYLAB_BUNDLE_GUIDE.md](../GEO_DRYLAB_BUNDLE_GUIDE.md); contract: [GEO_submission_upstream_data_request.md](../../developer/GEO_submission_upstream_data_request.md)
+
 ---
 
 ## QC Report Contents

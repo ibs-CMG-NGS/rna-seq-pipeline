@@ -268,6 +268,20 @@ ENSMUSG00000086053,0,0,2,0,...
 
 이 파일을 바로 `RNA-Seq_DE_GO_analysis` 파이프라인의 `config.yml`에서 `count_data_path`로 지정할 수 있습니다.
 
+### 🧬 GEO 제출용 bundle
+
+분석 완료 후 GEO 제출 담당자에게 넘길 dry-lab bundle(`20_drylab`)을 생성합니다. 기본 `all` target 에는 포함되지 않습니다.
+
+```bash
+snakemake --configfile config/projects/<project>.yaml --cores 8 geo_bundle \
+    --config 'geo_bundle={"sample_id_prefix":"PYM_","threads":6}'
+```
+
+- 결과: `<results_dir>/geo_submission/geo_bundle_<project_id>_v<N>/`
+- FASTQ manifest(MD5/SHA256, gzip 검증, read count), `counts.tsv`/`tpm.tsv`/`features.tsv`, `analysis_manifest.yaml`, `sample_qc.tsv`, checksum, 자동 검증 리포트
+- export 전에 파이프라인 변경사항을 commit 하세요 (version 이 `-dirty` 로 기록됨)
+- 상세: [GEO_DRYLAB_BUNDLE_GUIDE.md](GEO_DRYLAB_BUNDLE_GUIDE.md), 계약: [GEO_submission_upstream_data_request.md](../developer/GEO_submission_upstream_data_request.md)
+
 ## 📈 QC 리포트 내용
 
 HTML 리포트에 포함된 정보:

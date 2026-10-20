@@ -8,6 +8,7 @@ Paired-end RNA-seq 데이터 분석을 위한 Snakemake 기반 자동화 파이�
 - 🔄 **프로젝트 수준 요약**: 모든 샘플의 QC 상태를 통합 관리
 - 🤖 **LLM 기반 에이전트**: 자연어로 파이프라인 상태 조회 및 분석 (로컬 LLM 지원)
 - 🔗 **파이프라인 연결**: RNA-seq → DE/GO 분석 자동 브리지
+- 🧬 **GEO 제출 bundle**: FASTQ manifest(MD5/read count), count/TPM matrix, analysis manifest 자동 생성 및 검증
 - 📁 **표준화된 출력**: 체계적인 메타데이터 및 결과 관리
 - 🔒 **데이터 보안**: 로컬 LLM으로 민감한 genomic 데이터 보호
 
@@ -23,6 +24,7 @@ Paired-end RNA-seq 데이터 분석을 위한 Snakemake 기반 자동화 파이�
 6. **Quantification (featureCounts)** - 유전자 발현량 정량화
 7. **Summary Report (MultiQC)** - 전체 분석 품질 리포트 생성
 8. **🆕 LLM Agent** - 자연어로 결과 조회 및 downstream 분석 시작
+9. **🆕 GEO Dry-lab Bundle (선택)** - GEO 제출용 `20_drylab` bundle 생성 (`geo_bundle` target)
 
 ## 🔧 요구사항
 
@@ -55,6 +57,7 @@ rna-seq-pipeline/
 │   └── utils/             # 유틸리티
 ├── scripts/               # 독립 실행 도구
 │   ├── standardization/   # 표준화 도구
+│   ├── geo/               # GEO 제출 bundle exporter
 │   └── data/              # 데이터 관리 도구
 ├── docs/                  # 문서
 │   ├── user/              # 사용자 가이드
@@ -352,6 +355,11 @@ snakemake --rulegraph | dot -Tpdf > rulegraph.pdf
 - `results/counts/counts_matrix.txt` - 유전자별 read count 매트릭스
 - `results/counts/counts_matrix.txt.summary` - featureCounts 통계
 
+### GEO 제출 bundle (선택, 표준 구조)
+
+- `<results_dir>/geo_submission/geo_bundle_<project_id>_v<N>/` - GEO 제출 담당자 납품용 dry-lab bundle
+  (`snakemake --configfile <config> --cores 8 geo_bundle`). 자세한 내용은 [GEO_DRYLAB_BUNDLE_GUIDE.md](docs/user/GEO_DRYLAB_BUNDLE_GUIDE.md)
+
 ### 샘플별 출력 파일
 
 - `results/qc/{sample}_{R1,R2}_*_fastqc.html` - FastQC 품질 리포트
@@ -427,12 +435,14 @@ snakemake --rulegraph | dot -Tpdf > rulegraph.pdf
 - **[QC_REPORT_GUIDE.md](docs/user/QC_REPORT_GUIDE.md)** - QC 리포트 해석 가이드
 - **🆕 [OLLAMA_SETUP.md](docs/user/OLLAMA_SETUP.md)** - LLM 에이전트 설정 가이드 (로컬 LLM)
 - **🆕 [LLM_AGENT_QUICKSTART.md](docs/user/LLM_AGENT_QUICKSTART.md)** - LLM 에이전트 빠른 시작 가이드
+- **🆕 [GEO_DRYLAB_BUNDLE_GUIDE.md](docs/user/GEO_DRYLAB_BUNDLE_GUIDE.md)** - GEO 제출용 dry-lab bundle 생성
 
 ### 개발자 문서
 - **[PROJECT_STRUCTURE.md](docs/developer/PROJECT_STRUCTURE.md)** - 프로젝트 구조 설명
 - **🆕 [PHASE6_LLM_INTEGRATION.md](docs/developer/PHASE6_LLM_INTEGRATION.md)** - LLM 통합 아키텍처 및 구현
 - **[STANDARDIZATION.md](docs/developer/STANDARDIZATION.md)** - 파이프라인 표준화 가이드
 - **[PROJECT_REORGANIZATION.md](docs/developer/PROJECT_REORGANIZATION.md)** - 프로젝트 재구성 계획
+- **🆕 [GEO_submission_upstream_data_request.md](docs/developer/GEO_submission_upstream_data_request.md)** - GEO 제출 upstream bundle 계약 (field/인수 기준)
 
 ## 📧 문의
 
