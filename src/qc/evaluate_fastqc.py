@@ -14,6 +14,7 @@ import os
 import re
 import json
 import argparse
+import zipfile
 from pathlib import Path
 from typing import Dict, List, Tuple
 from collections import defaultdict
@@ -48,6 +49,11 @@ class FastQCEvaluator:
         Returns:
             파싱된 데이터 딕셔너리
         """
+        with open(fastqc_data_path, 'r', encoding='utf-8') as f:
+            return self._parse_fastqc_lines(f)
+
+    def _parse_fastqc_lines(self, lines) -> Dict:
+        """lines(파일 핸들 또는 문자열 리스트)로부터 FastQC 데이터를 파싱"""
         data = {
             'basic_stats': {},
             'per_base_quality': [],
@@ -57,14 +63,13 @@ class FastQCEvaluator:
             'adapter_content': [],
             'modules': {}
         }
-        
+
         current_module = None
         in_data_section = False
-        
-        with open(fastqc_data_path, 'r', encoding='utf-8') as f:
-            for line in f:
+
+        for line in lines:
                 line = line.strip()
-                
+
                 if line.startswith('>>') and not line.startswith('>>END_MODULE'):
                     # 새로운 모듈 시작
                     parts = line[2:].split('\t')
@@ -146,23 +151,32 @@ class FastQCEvaluator:
         Returns:
             평가 결과 딕셔너리
         """
-        # zip 파일 압축 해제 경로 찾기
+        # fastqc_data.txt를 zip에서 직접 읽는다 (압축 해제 없이).
+        # FastQC는 zip 내부 폴더명을 "원본 입력 파일명_fastqc"로 만드는데, 파이프라인이
+        # 출력 zip 파일명을 {sample}_{read}_fastqc.zip 로 리네임하기 때문에 내부 폴더명과
+        # 외부 zip 파일명이 일치하지 않을 수 있다 -- 그래서 경로를 추정하지 않고 내부
+        # 멤버 목록에서 '_fastqc/fastqc_data.txt'로 끝나는 항목을 직접 찾는다.
         zip_path = Path(fastqc_zip_path)
-        data_dir = zip_path.parent / zip_path.stem
-        fastqc_data_path = data_dir / 'fastqc_data.txt'
-        
-        if not fastqc_data_path.exists():
+        try:
+            with zipfile.ZipFile(zip_path) as zf:
+                member = next(
+                    (n for n in zf.namelist() if n.endswith('_fastqc/fastqc_data.txt')),
+                    None
+                )
+                if member is None:
+                    raise FileNotFoundError(f'fastqc_data.txt member not found in {zip_path}')
+                with zf.open(member) as fh:
+                    lines = fh.read().decode('utf-8').splitlines()
+            data = self._parse_fastqc_lines(lines)
+        except (FileNotFoundError, zipfile.BadZipFile, KeyError) as e:
             return {
                 'sample': sample_name,
                 'status': 'ERROR',
-                'message': f'fastqc_data.txt not found: {fastqc_data_path}',
+                'message': f'Could not read fastqc_data.txt from {zip_path}: {e}',
                 'issues': [],
                 'warnings': []
             }
-        
-        # 데이터 파싱
-        data = self.parse_fastqc_data(str(fastqc_data_path))
-        
+
         # 평가 수행
         issues = []
         warnings = []
