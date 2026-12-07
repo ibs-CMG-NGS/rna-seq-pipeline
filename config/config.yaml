@@ -79,10 +79,10 @@ annotation_gtf: "/path/to/genome/reference/genes.gtf"  # Gene annotation GTF fil
 #   genome_build:     GRCm38
 #   annotation_source: ""   # 출처 확인 필요 (genes.gtf)
 #   annotation_release: ""
-#   genome_dir:       /media/ngs/MainStorage/reference/GRCm38
-#   genome_fasta:     /media/ngs/MainStorage/reference/GRCm38/genome.fa
-#   annotation_gtf:   /media/ngs/MainStorage/reference/GRCm38/genes.gtf
-#   star_index:       /media/ngs/MainStorage/reference/GRCm38/Star_Index
+#   genome_dir:       /media/ngs/MainStorage/genome/mouse_GRCm38
+#   genome_fasta:     /media/ngs/MainStorage/genome/mouse_GRCm38/genome.fa
+#   annotation_gtf:   /media/ngs/MainStorage/genome/mouse_GRCm38/genes.gtf
+#   star_index:       /media/ngs/MainStorage/genome/mouse_GRCm38/Star_Index
 #
 # Human GRCh38 + GENCODE v47 [권장 — 메타 분석 표준]:
 #   species:          human

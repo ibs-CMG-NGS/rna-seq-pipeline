@@ -51,7 +51,7 @@ from pathlib import Path
 
 # ── Queue 경로 ──────────────────────────────────────────────────────────────────
 QUEUE_INCOMING = Path("/home/ngs/queue/incoming")
-QUEUE_PYTHON   = Path("/home/ngs/program/anaconda3/bin/python3")
+QUEUE_PYTHON   = Path(sys.executable)
 QUEUE_CHECK    = Path("/home/ngs/queue/queue_check.py")
 
 # ── Species 기본 설정 ───────────────────────────────────────────────────────────

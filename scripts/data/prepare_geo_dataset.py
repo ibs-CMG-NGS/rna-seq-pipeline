@@ -17,7 +17,7 @@ SRA 메타데이터 조회 → 파일명 파싱 → sample sheet + config 자동
     --annotation-gtf /media/ngs/MainStorage/genome/mouse_GRCm39/gencode.vM34.primary_assembly.annotation.gtf \\
     --annotation-source GENCODE \\
     --annotation-release vM34 \\
-    --bed /media/ngs/MainStorage/reference/GRCm38/genes.bed \\
+    --bed /media/ngs/MainStorage/genome/mouse_GRCm38/genes.bed \\
     --check-strandedness \\
     --results-dir /data_3tb/shared/output
 """
@@ -39,7 +39,7 @@ from urllib.request import urlopen
 
 QUEUE_INCOMING = Path("/home/ngs/queue/incoming")
 QUEUE_CHECK    = Path("/home/ngs/queue/queue_check.py")
-QUEUE_PYTHON   = Path("/home/ngs/program/anaconda3/bin/python3")
+QUEUE_PYTHON   = Path(sys.executable)
 
 # ──────────────────────────────────────────────────────────────────────────────
 # 서버 기본 경로 (환경에 맞게 수정)
@@ -51,15 +51,15 @@ DEFAULTS = {
         "annotation_source": "GENCODE",
         "annotation_release": "vM34",
         "genome_build":     "GRCm39",
-        "bed":              "/media/ngs/MainStorage/reference/GRCm38/genes.bed",  # strandedness용 (GRCm38 BED 재사용)
+        "bed":              "/media/ngs/MainStorage/genome/mouse_GRCm38/genes.bed",  # strandedness용 (GRCm38 BED 재사용)
     },
     "mouse_GRCm38": {
-        "star_index":       "/media/ngs/MainStorage/reference/GRCm38/Star_Index",
-        "annotation_gtf":   "/media/ngs/MainStorage/reference/GRCm38/genes.gtf",
+        "star_index":       "/media/ngs/MainStorage/genome/mouse_GRCm38/Star_Index",
+        "annotation_gtf":   "/media/ngs/MainStorage/genome/mouse_GRCm38/genes.gtf",
         "annotation_source": "",
         "annotation_release": "",
         "genome_build":     "GRCm38",
-        "bed":              "/media/ngs/MainStorage/reference/GRCm38/genes.bed",
+        "bed":              "/media/ngs/MainStorage/genome/mouse_GRCm38/genes.bed",
     },
     "human_GRCh38": {
         "star_index":       "/data_3tb/shared/rna-seq-pipeline/genome/human_GRCh38/Star_index",
@@ -87,7 +87,7 @@ DEFAULTS = {
     },
 }
 
-STAR_BIN   = "/home/ngs/program/anaconda3/envs/rna-seq-pipeline/bin/STAR"
+STAR_BIN   = shutil.which("STAR") or str(Path(sys.prefix) / "bin" / "STAR")
 CONDA_ENV  = "rna-seq-pipeline"
 SUBSET_READS = 2_000_000   # strandedness 검증용 서브셋 크기
 

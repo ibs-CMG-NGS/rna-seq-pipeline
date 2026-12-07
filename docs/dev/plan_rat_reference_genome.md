@@ -58,7 +58,7 @@ GTF=${GENOME_DIR}/Rattus_norvegicus.mRatBN7.2.112.gtf
 
 mkdir -p ${STAR_INDEX}
 
-/home/ngs/program/anaconda3/envs/rna-seq-pipeline/bin/STAR \
+conda run -n rna-seq-pipeline STAR \
     --runMode genomeGenerate \
     --genomeDir ${STAR_INDEX} \
     --genomeFastaFiles ${FA} \

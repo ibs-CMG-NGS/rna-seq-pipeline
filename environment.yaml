@@ -28,6 +28,7 @@ dependencies:
   
   # Workflow management
   - snakemake-minimal=7.32
+  - rclone=1.74.3
   
   # Python libraries
   - pandas=2.0

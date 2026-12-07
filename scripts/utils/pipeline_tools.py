@@ -578,13 +578,11 @@ def run_pipeline(
         # Resolve snakemake binary. Try multiple locations in priority order:
         # 1. Same conda env as running Python (agent started with correct env)
         # 2. CONDA_PREFIX env var (conda env is activated)
-        # 3. Known rna-seq-pipeline conda env (server-specific fallback)
-        # 4. System PATH
+        # 3. System PATH
         import shutil
         _snakemake_candidates = [
             Path(sys.executable).parent / "snakemake",
             Path(os.environ.get("CONDA_PREFIX", "/nonexistent")) / "bin" / "snakemake",
-            Path("/home/ygkim/program/anaconda3/envs/rna-seq-pipeline/bin/snakemake"),
         ]
         snakemake_cmd = next(
             (str(p) for p in _snakemake_candidates if p.exists()),
@@ -3517,12 +3515,11 @@ def run_de_pipeline(
         if not snakefile.exists():
             return {"status": "error", "message": f"Snakefile not found at {snakefile}"}
 
-        # 4-tier snakemake path resolution (same as run_pipeline)
+        # 3-tier snakemake path resolution (same as run_pipeline)
         import shutil as _shutil
         _snakemake_candidates = [
             Path(sys.executable).parent / "snakemake",
             Path(os.environ.get("CONDA_PREFIX", "/nonexistent")) / "bin" / "snakemake",
-            Path("/home/ygkim/program/anaconda3/envs/rna-seq-pipeline/bin/snakemake"),
         ]
         snakemake_cmd = next(
             (str(p) for p in _snakemake_candidates if p.exists()),

@@ -48,7 +48,7 @@ GTF=${GENOME_DIR}/Callithrix_jacchus.mCalJac1.pat.X.112.gtf
 
 mkdir -p ${STAR_INDEX}
 
-/home/ngs/program/anaconda3/envs/rna-seq-pipeline/bin/STAR \
+conda run -n rna-seq-pipeline STAR \
     --runMode genomeGenerate \
     --genomeDir ${STAR_INDEX} \
     --genomeFastaFiles ${FA} \

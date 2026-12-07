@@ -852,7 +852,7 @@ if USE_STANDARD:
             f"{LOGS_DIR}/upload_to_gdrive.log"
         shell:
             """
-            /home/ngs/program/anaconda3/bin/rclone copy {params.src_dir} {params.remote}{params.dest_folder}/{params.project_id}/project_summary \
+            rclone copy {params.src_dir} {params.remote}{params.dest_folder}/{params.project_id}/project_summary \
                 --log-level INFO > {log} 2>&1
             """
 
