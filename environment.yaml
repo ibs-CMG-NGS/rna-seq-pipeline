@@ -40,3 +40,5 @@ dependencies:
   - pip
   - pip:
     - ollama>=0.1.0  # Local LLM client (recommended for data security)
+    - gspread==6.2.1  # Google Sheets sync (nf_fetchgeo/scripts/sync_to_sheets.py runs under this env)
+    - google-auth==2.55.1
