@@ -114,6 +114,11 @@ else:
     TRIMMED_DIR = f"{PROJECT_DIR}/intermediate/trimmed"  # 사용하지 않음
     ALIGNED_DIR = f"{PROJECT_DIR}/intermediate/aligned"  # 사용하지 않음
 
+# Duplication QC (Picard MarkDuplicates) — 참고 지표, PASS/WARN/FAIL 판정에는 쓰지 않음
+DUP_QC_CFG = config.get("duplication_qc", {}) or {}
+DUP_QC_ENABLED = bool(DUP_QC_CFG.get("enabled", True))
+PICARD_DIR = f"{QC_DIR}/picard"
+
 # 샘플 이름 정의 - 두 가지 방식 지원
 # 1. 샘플 시트 사용 (use_sample_sheet: true)
 # 2. FASTQ 파일 자동 감지 (use_sample_sheet: false, 기본값)
@@ -563,6 +568,39 @@ else:
                  {params.extra} > {log} 2>&1
             """
 
+# --- 5-1. 중복 read 지표 (Picard MarkDuplicates) ---
+# 라이브러리 복잡도 확인용 참고 지표. 중복을 표시한 BAM 은 바로 지우고 (temp) 지표 파일만 남긴다.
+# 표준 구조는 final_outputs 의 BAM 을 읽는다 (intermediate BAM 을 지운 과거 프로젝트도 다시 계산 가능).
+rule picard_markdup:
+    input:
+        bam=f"{PROJECT_DIR}/{{sample}}/rna-seq/final_outputs/bam/aligned.sorted.bam" if USE_STANDARD else f"{ALIGNED_DIR}/{{sample}}/Aligned.sortedByCoord.out.bam"
+    output:
+        metrics=f"{PICARD_DIR}/{{sample}}.markdup_metrics.txt",
+        bam=temp(f"{PICARD_DIR}/{{sample}}.markdup.tmp.bam")
+    log:
+        f"{LOGS_DIR}/picard/{{sample}}_markdup.log"
+    threads: 2
+    resources:
+        mem_gb=int(DUP_QC_CFG.get("java_mem_gb", 8)) + 2
+    params:
+        java_mem=int(DUP_QC_CFG.get("java_mem_gb", 8)),
+        pixel=int(DUP_QC_CFG.get("optical_pixel_distance", 2500)),
+        tmp_dir=f"{PICARD_DIR}/tmp_{{sample}}"
+    shell:
+        """
+        mkdir -p {params.tmp_dir}
+        picard -Xmx{params.java_mem}g MarkDuplicates \
+            -I {input.bam} \
+            -O {output.bam} \
+            -M {output.metrics} \
+            --ASSUME_SORT_ORDER coordinate \
+            --REMOVE_DUPLICATES false \
+            --OPTICAL_DUPLICATE_PIXEL_DISTANCE {params.pixel} \
+            --VALIDATION_STRINGENCY SILENT \
+            --TMP_DIR {params.tmp_dir} > {log} 2>&1
+        rm -rf {params.tmp_dir}
+        """
+
 # --- 6. 유전자 발현량 계산 (featureCounts) 규칙 ---
 rule featurecounts_quant:
     input:
@@ -610,7 +648,9 @@ rule multiqc:
         # STAR logs
         star_logs=expand(f"{ALIGNED_DIR}/{{sample}}/Log.final.out", sample=SAMPLES),
         # featureCounts summary
-        fc_summary=f"{COUNTS_DIR}/counts_matrix.txt.summary"
+        fc_summary=f"{COUNTS_DIR}/counts_matrix.txt.summary",
+        # Picard MarkDuplicates metrics (QC_DIR/picard — MultiQC 가 함께 읽는다)
+        dup_metrics=expand(f"{PICARD_DIR}/{{sample}}.markdup_metrics.txt", sample=SAMPLES) if DUP_QC_ENABLED else []
     output:
         f"{RESULTS_DIR}/multiqc_report.html"
     params:
@@ -662,7 +702,10 @@ rule evaluate_pipeline_qc:
     input:
         counts_summary=f"{COUNTS_DIR}/counts_matrix.txt.summary",
         cutadapt_logs=expand(f"{LOGS_DIR}/cutadapt/{{sample}}.log", sample=SAMPLES),
-        star_logs=expand(f"{ALIGNED_DIR}/{{sample}}/Log.final.out", sample=SAMPLES)
+        star_logs=expand(f"{ALIGNED_DIR}/{{sample}}/Log.final.out", sample=SAMPLES),
+        # duplication 참고 지표: FastQC (raw read) · Picard MarkDuplicates (BAM)
+        fastqc_zips=expand(f"{QC_DIR}/{{sample}}_{{read}}_fastqc.zip", sample=SAMPLES, read=[1, 2] if IS_PAIRED else [1]),
+        dup_metrics=expand(f"{PICARD_DIR}/{{sample}}.markdup_metrics.txt", sample=SAMPLES) if DUP_QC_ENABLED else []
     output:
         report=f"{RESULTS_DIR}/pipeline_qc_evaluation.txt",
         json=f"{RESULTS_DIR}/pipeline_qc_evaluation.json"
@@ -670,6 +713,8 @@ rule evaluate_pipeline_qc:
         samples=SAMPLES,
         logs_dir=LOGS_DIR,
         aligned_dir=ALIGNED_DIR,
+        qc_dir=QC_DIR,
+        picard_dir=PICARD_DIR if DUP_QC_ENABLED else "",
         qc_thresholds=config.get("qc_thresholds", {})
     log:
         f"{LOGS_DIR}/pipeline_qc_evaluation.log"

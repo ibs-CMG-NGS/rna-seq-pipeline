@@ -25,6 +25,7 @@ dependencies:
   
   # BAM file processing
   - samtools=1.18
+  - picard=3.1.1  # MarkDuplicates: duplication rate · library complexity QC
   
   # Workflow management
   - snakemake-minimal=7.32
