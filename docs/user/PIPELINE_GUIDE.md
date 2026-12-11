@@ -8,6 +8,7 @@ Snakemake 기반 RNA-seq 데이터 분석 파이프라인
 2. **Adapter Trimming (Cutadapt)** - 어댑터 제거 및 품질 필터링
 3. **Alignment (STAR)** - Reference genome에 정렬
 4. **Quantification (featureCounts)** - 유전자별 read count 계산
+   - **Duplication QC (Picard MarkDuplicates)** - 중복 read % · 추정 라이브러리 크기 (참고 지표, 판정에는 안 씀)
 5. **QC Report** - 전체 분석 결과 HTML 리포트 생성
 
 ## 🔧 설정 파일 (config.yaml)
@@ -223,6 +224,38 @@ iostat -x 2
 snakemake --cores 1 results/qc_report.html --force
 ```
 
+### 7. Duplication QC (라이브러리 복잡도)
+
+STAR BAM 에 Picard MarkDuplicates 를 돌려 `pipeline_qc_evaluation.json` 의 `metrics` 에 아래 값을 넣는다. PASS/WARN/FAIL 판정에는 쓰지 않는 참고 지표다 — RNA-seq 은 고발현 유전자 때문에 중복률이 원래 높으므로 **같은 배치 샘플끼리** 비교한다.
+
+| 키 | 내용 |
+|---|---|
+| `picard_dup_pct` | 중복 read % (Picard, BAM 기준) |
+| `picard_estimated_library_size` | 추정 라이브러리 크기 = 고유 분자(쌍) 수 (paired-end 만) |
+| `fastqc_dup_pct` | 중복 % (FastQC, raw read 서열 기준 · R1·R2 평균, 거친 추정) |
+
+설정 (`config.yaml`):
+
+```yaml
+duplication_qc:
+  enabled: true
+  java_mem_gb: 8
+  optical_pixel_distance: 2500   # NovaSeq 등 패턴 flowcell 2500, 그 외 100
+```
+
+중복을 표시한 BAM 은 바로 지우고 지표 파일 (`qc/picard/{sample}.markdup_metrics.txt`) 만 남긴다. MultiQC 리포트에도 Picard 항목이 생긴다.
+
+**이미 분석이 끝난 프로젝트에 추가하기** — JSON 만 다시 만들면 된다. 먼저 dry-run 으로 `picard_markdup` 과 `evaluate_pipeline_qc` 만 도는지 확인한다 (STAR 등 다른 규칙이 보이면 실행하지 말 것):
+
+```bash
+snakemake --configfile config/projects/<project>.yaml -n -r \
+    <results_dir>/project_summary/pipeline_qc_evaluation.json
+snakemake --configfile config/projects/<project>.yaml --cores 8 \
+    <results_dir>/project_summary/pipeline_qc_evaluation.json
+```
+
+표준 구조는 `final_outputs/bam/aligned.sorted.bam` 을 읽으므로 intermediate BAM 을 지운 프로젝트도 다시 계산할 수 있다. 새 JSON 은 LIMS 에서 `import illumina-qc` 로 다시 가져온다.
+
 ## 📊 결과 파일
 
 ```
@@ -234,6 +267,7 @@ results/
 │   └── {sample}/
 │       ├── Aligned.sortedByCoord.out.bam
 │       └── Log.final.out
+├── qc/picard/            # Picard MarkDuplicates 지표 ({sample}.markdup_metrics.txt)
 ├── counts/               # featureCounts 결과
 │   ├── counts_matrix.txt              # featureCounts 원본 출력 (메타데이터 포함)
 │   ├── counts_matrix.txt.summary      # 매핑 통계

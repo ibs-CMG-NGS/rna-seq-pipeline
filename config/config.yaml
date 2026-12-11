@@ -146,6 +146,16 @@ featurecounts_params: ""
 #   min_assignment_rate: 60.0      # featureCounts 할당률 하한 (FAIL)
 #   max_mismatch_rate: 2.0         # STAR mismatch rate 상한 (FAIL)
 
+# === Duplication QC (Picard MarkDuplicates) ===
+# STAR BAM 에서 중복 read 를 세어 라이브러리 복잡도를 본다 (BAM 은 바꾸지 않고 지표 파일만 만든다).
+# pipeline_qc_evaluation.json 의 metrics 에 picard_dup_pct · picard_estimated_library_size ·
+# fastqc_dup_pct 가 들어간다. PASS/WARN/FAIL 판정에는 쓰지 않는 참고 지표다
+# (RNA-seq 은 고발현 유전자 때문에 중복률이 원래 높다 — 같은 배치 샘플끼리 비교한다).
+duplication_qc:
+  enabled: true
+  java_mem_gb: 8                # Picard JVM 메모리 (-Xmx)
+  optical_pixel_distance: 2500  # 광학 중복 거리: 패턴 flowcell (NovaSeq) 2500, 그 외 100
+
 # === QC Report Parameters ===
 generate_qc_report: true  # Generate HTML QC report
 generate_multiqc: true  # Generate MultiQC comprehensive report
