@@ -2,6 +2,8 @@
 # Original project_id was mouse-h2o2-astrocyte-2026-GRCm39; the actual results directory
 # is left at its existing location (results_dir below) — only the project_id/naming used
 # going forward (this config, QC reports, methods_section, Google Drive upload folder) changes.
+# 2026-12-14: the results directory itself was renamed to ygkim/2025/01_RESULTS/2025-12-hiy-mouse-rna
+# (storage rename; record in cmg-data-catalog/reports/storage_rename).
 #
 # Case-B reprocessing: reuses existing STAR BAMs from the original server run,
 # only re-runs featurecounts_quant onward with the --countReadPairs fix.
@@ -13,17 +15,17 @@
 # local GENCODE vM34 (per user decision 2026-07-09) — minor gene-model/exon-boundary
 # differences vs. the original are possible.
 
-project_id: 2026-06-hiy-mouse-rna
+project_id: 2025-12-hiy-mouse-rna
 project_name: Hiy Mouse RNA-seq 2026-06 (H2O2 astrocyte, GRCm39)
 pipeline_type: rna-seq
-data_dir: /media/ngs/MainStorage/ygkim/2026/01_RESULTS/mouse-h2o2-astrocyte-2026/intermediate/trimmed
+data_dir: /media/ngs/MainStorage/ygkim/2025/01_RESULTS/2025-12-hiy-mouse-rna-run1/intermediate/trimmed
 raw_data_subdir: ''
 use_sample_sheet: true
-sample_sheet: config/samples/2026-06-hiy-mouse-rna.tsv
+sample_sheet: config/samples/2025-12-hiy-mouse-rna.tsv
 use_standard_structure: true
 base_results_dir: /media/ngs/MainStorage/ygkim/2026/01_RESULTS
-results_dir: /media/ngs/MainStorage/ygkim/2026/01_RESULTS/mouse-h2o2-astrocyte-2026-GRCm39
-logs_dir: /media/ngs/MainStorage/ygkim/2026/01_RESULTS/mouse-h2o2-astrocyte-2026-GRCm39/logs
+results_dir: /media/ngs/MainStorage/ygkim/2025/01_RESULTS/2025-12-hiy-mouse-rna
+logs_dir: /media/ngs/MainStorage/ygkim/2025/01_RESULTS/2025-12-hiy-mouse-rna/logs
 genome_dir: /media/ngs/MainStorage/genome/mouse_GRCm39
 genome_fasta: /media/ngs/MainStorage/genome/mouse_GRCm39/GRCm39.primary_assembly.genome.fa
 annotation_gtf: /media/ngs/MainStorage/genome/mouse_GRCm39/gencode.vM34.primary_assembly.annotation.gtf

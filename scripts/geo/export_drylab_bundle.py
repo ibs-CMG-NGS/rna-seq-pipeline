@@ -33,7 +33,7 @@ bundle_manifest.json / SHA256SUMS 에 함께 포함한다.
 
 Usage:
   python3 scripts/geo/export_drylab_bundle.py \\
-      --config config/projects/2026-04-pym-rna.yaml \\
+      --config config/projects/2026-04-pym-mouse-rna.yaml \\
       [--out-dir DIR]   # 기본: <results_dir>/geo_submission \\
       [--crosswalk crosswalk.tsv] [--sample-id-prefix PYM_] \\
       [--instrument-model "Illumina NovaSeq 6000"] [--operator NAME] [--contact EMAIL] \\

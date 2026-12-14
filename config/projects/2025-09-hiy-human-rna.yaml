@@ -10,17 +10,17 @@
 # versioned GENCODE ENSG IDs, which may differ from the original UCSC-based IDs already
 # used in downstream DE_GO/GO enrichment outputs.
 
-project_id: 2026-06-hiy-human-rna
+project_id: 2025-09-hiy-human-rna
 project_name: 2026-06 Hiy Human RNA-seq
 pipeline_type: rna-seq
-data_dir: /media/ngs/MainStorage/ygkim/2026/00_RAWDATA/2026-06-hiy-human-rna-raw
+data_dir: /media/ngs/MainStorage/ygkim/2025/00_RAWDATA/2025-09-hiy-human-rna
 raw_data_subdir: ''
 use_sample_sheet: true
-sample_sheet: config/samples/2026-06-hiy-human-rna.tsv
+sample_sheet: config/samples/2025-09-hiy-human-rna.tsv
 use_standard_structure: true
 base_results_dir: /media/ngs/MainStorage/ygkim/2026/01_RESULTS
-results_dir: /media/ngs/MainStorage/ygkim/2026/01_RESULTS/2026-06-hiy-human-rna
-logs_dir: /media/ngs/MainStorage/ygkim/2026/01_RESULTS/2026-06-hiy-human-rna/logs
+results_dir: /media/ngs/MainStorage/ygkim/2025/01_RESULTS/2025-09-hiy-human-rna
+logs_dir: /media/ngs/MainStorage/ygkim/2025/01_RESULTS/2025-09-hiy-human-rna/logs
 genome_dir: /media/ngs/MainStorage/genome/human_GRCh38
 genome_fasta: /media/ngs/MainStorage/genome/human_GRCh38/GRCh38.primary_assembly.genome.fa
 annotation_gtf: /media/ngs/MainStorage/genome/human_GRCh38/gencode.v45.primary_assembly.annotation.gtf

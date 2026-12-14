@@ -9,7 +9,7 @@ RNA-seq 프로젝트**의 `counts_matrix.txt`에 동일하게 적용된다. 이 
 
 ## 재분석 필요성 검증 (완료)
 
-`2026-06-hiy-human-rna` 프로젝트의 `Acute_1D_vs_Cont` 비교(Cont_1, Cont_2 vs D1_1, D1_3;
+`2025-09-hiy-human-rna` 프로젝트의 `Acute_1D_vs_Cont` 비교(Cont_1, Cont_2 vs D1_1, D1_3;
 Cont_1은 rRNA 오염 FAIL 샘플)로 원본 카운트 vs `--countReadPairs` 보정 카운트를 각각
 DESeq2(`~ group`)로 돌려 비교했다.
 
@@ -75,28 +75,28 @@ snakemake --configfile <project_config.yaml> --cores N --forcerun featurecounts_
 | GSE173544-stroke-mouse | 〃 |
 | GSE205486-spinalcord-mouse | 〃 |
 | GSE234052-stroke-pericyte-mouse | 〃 |
-| GSE286075-astrocyte-ribotag | 〃 |
+| GSE286075-astrocyte-ribotag-mouse | 〃 |
 | GSE326470-motorcortex-sci-rat | 〃 |
 
 ### Case B (10건) — config 재구성 필요
 
 | 프로젝트 | 근거 (genome path 등) | 비고 |
 |---|---|---|
-| 2026-06-hiy-human-rna | `/data_3tb/shared/...` (다른 서버) | **15개 샘플 fragment 재계산 이미 완료** (`2026-06-hiy-human-rna_rescue_test/case0_baseline_recount/`) — Snakemake로 정식 반영만 남음 |
+| 2025-09-hiy-human-rna | `/data_3tb/shared/...` (다른 서버) | **15개 샘플 fragment 재계산 이미 완료** (`2025-09-hiy-human-rna_rescue_test/case0_baseline_recount/`) — Snakemake로 정식 반영만 남음 |
 | 2026-03-hiy-human-rna | `/data_3tb/shared/...` (같은 다른 서버) | |
-| mouse-h2o2-astrocyte-2026-GRCm39 | `/data_3tb/shared/...` (같은 다른 서버) | |
+| 2025-12-hiy-mouse-rna | `/data_3tb/shared/...` (같은 다른 서버) | |
 | 2026-03-jjh-mouse-rna | `/home/user/.../jinhyeong/...` (제3의 서버/계정) | |
 | 2026-03-kkj-mouse-rna | 위와 동일 제3서버 | |
-| 2026-06-jjh-mouse-rna-results | 로컬 genome 경로인데 metadata 없음 | Snakemake 밖에서 실행되었거나 다른 작업 디렉토리에서 실행된 것으로 추정 |
-| 2026-02-kyg-mouse-rna | methods_section.md 없음 (구버전 산출물, legacy 디렉토리 구조) | |
+| 2026-06-jjh-mouse-rna | 로컬 genome 경로인데 metadata 없음 | Snakemake 밖에서 실행되었거나 다른 작업 디렉토리에서 실행된 것으로 추정 |
+| 2025-09-kyg-mouse-rna | methods_section.md 없음 (구버전 산출물, legacy 디렉토리 구조) | |
 | 2026-03-mridula-mouse-rna | 〃 | |
-| 2026-03-pym-mouse-rna | 〃 | |
-| mouse-h2o2-astrocyte-2026 | 〃 | |
+| 2025-12-pym-mouse-rna | 〃 | |
+| 2025-12-hiy-mouse-rna-run1 | 〃 | |
 
 ## 실행 순서
 
 1. **Case A 8건** — config가 이미 있으므로 먼저 처리. 프로젝트별로 `--forcerun featurecounts_quant` 실행 → 결과 검증(카운트 총합, QC 재평가 상태) → 완료
-2. **Case B 10건** — 프로젝트별 config 재구성 후 동일하게 처리. `2026-06-hiy-human-rna`는 이미 재계산된 카운트가 있으니 Snakemake 반영만 하면 되어 가장 빠름
+2. **Case B 10건** — 프로젝트별 config 재구성 후 동일하게 처리. `2025-09-hiy-human-rna`는 이미 재계산된 카운트가 있으니 Snakemake 반영만 하면 되어 가장 빠름
 3. 각 프로젝트 처리 후: `counts_matrix.txt`/`counts_matrix_clean.csv` 갱신 여부, `methods_section.md`의 featureCounts 파라미터 표(“Count read pairs” 반영 여부) 확인
 4. DE_GO 분석까지 이미 진행된 프로젝트(`hiy-human-rna` 등)는 재계산된 카운트로 DESeq2/GO/GSEA
    재실행 여부를 프로젝트 단위로 별도 판단 (본 문서 상단 검증 결과 참고 — 핵심 결론은 대체로

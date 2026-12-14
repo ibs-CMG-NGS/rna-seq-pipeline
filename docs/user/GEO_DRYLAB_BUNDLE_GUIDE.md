@@ -12,15 +12,15 @@
 결과는 2차 분석 결과 디렉토리 안에 생성됩니다:
 
     <results_dir>/geo_submission/geo_bundle_<project_id>_v<N>/
-    예) /media/ngs/MainStorage/ygkim/2026/01_RESULTS/2026-04-pym-rna-raw/geo_submission/geo_bundle_2026-04-pym-rna_v1/
+    예) /media/ngs/MainStorage/ygkim/2026/01_RESULTS/2026-04-pym-mouse-rna/geo_submission/geo_bundle_2026-04-pym-mouse-rna_v1/
 
 ### 방법 1: Snakemake (권장)
 
 `geo_bundle` rule 은 기본 `all` 에 포함되지 않으므로 target 이름으로 실행합니다. 분석 완료 프로젝트는 upstream 재실행 없이 이 job 만 돕니다 (먼저 `-n` 으로 확인).
 
 ```bash
-snakemake -n --configfile config/projects/2026-04-pym-rna.yaml --cores 8 geo_bundle   # dry-run
-snakemake    --configfile config/projects/2026-04-pym-rna.yaml --cores 8 geo_bundle \
+snakemake -n --configfile config/projects/2026-04-pym-mouse-rna.yaml --cores 8 geo_bundle   # dry-run
+snakemake    --configfile config/projects/2026-04-pym-mouse-rna.yaml --cores 8 geo_bundle \
     --config 'geo_bundle={"sample_id_prefix":"PYM_","threads":6}'
 ```
 
@@ -49,7 +49,7 @@ geo_bundle:
 
 ```bash
 python3 scripts/geo/export_drylab_bundle.py \
-  --config config/projects/2026-04-pym-rna.yaml \
+  --config config/projects/2026-04-pym-mouse-rna.yaml \
   --sample-id-prefix PYM_ \
   --threads 6            # --out-dir 생략 시 <results_dir>/geo_submission
 ```
@@ -76,7 +76,7 @@ python3 scripts/geo/export_drylab_bundle.py \
 | `--no-tpm` | `processed/tpm.tsv` 생략 |
 
 LIMS가 다른 `library_name`을 쓰는 경우 crosswalk의 `library_name`을 LIMS 값과 맞추면 counts/TPM matrix column도 그 이름으로 생성됩니다.
-Sample sheet가 trimmed FASTQ를 가리키는 프로젝트(예: `2026-06-hiy-mouse-rna`)는 crosswalk의 `fastq_r1`/`fastq_r2`로 raw FASTQ 경로를 지정하세요 (manifest `notes`에 경고가 남습니다).
+Sample sheet가 trimmed FASTQ를 가리키는 프로젝트(예: `2025-12-hiy-mouse-rna`)는 crosswalk의 `fastq_r1`/`fastq_r2`로 raw FASTQ 경로를 지정하세요 (manifest `notes`에 경고가 남습니다).
 
 ## 생성 파일과 출처
 

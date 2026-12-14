@@ -2,7 +2,7 @@
 
 ## 배경
 
-2026-06-hiy-human-rna 프로젝트의 low-mapping 샘플(h_RNA_D1_2 등)을 조사하던 중
+2025-09-hiy-human-rna 프로젝트의 low-mapping 샘플(h_RNA_D1_2 등)을 조사하던 중
 발견한 문제. STAR 파라미터 튜닝으로 구제 가능한지 확인하는 과정에서, `docs/dev/plan_star_params_config.md`에
 이미 기록된 `star_params` 미배선 버그와 **동일한 패턴**의 버그가 featureCounts 쪽에도 있고,
 추가로 methods 문서 생성기가 사실과 다른 내용을 인쇄하는 문제까지 발견했다.
@@ -58,7 +58,7 @@ fc_params = config.get("featurecounts_params", "-p -B -C")
 
 ## 영향 범위
 
-### 이미 완료된 분석 (예: 2026-06-hiy-human-rna)
+### 이미 완료된 분석 (예: 2025-09-hiy-human-rna)
 
 - `counts_matrix.txt`의 절대 카운트가 실제 fragment 수의 ~2배로 부풀려져 있음 (샘플별 1.97~1.99배, singleton 비율에 따라 미세하게 다름)
 - **DE 분석(DESeq2/edgeR) 자체는 대체로 안전** — library size normalization이 샘플별 배율 차이를 흡수. 다만 배율이 완벽히 균일하지 않고 데이터 품질(오염도)과 약하게 연관되므로, 품질 차이가 처리군/대조군과 우연히 겹치면 미세한 교란 요인 가능
