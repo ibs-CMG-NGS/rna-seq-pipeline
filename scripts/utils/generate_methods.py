@@ -150,6 +150,7 @@ REFERENCES = {
     "star":         "Dobin A, et al. (2013). STAR: ultrafast universal RNA-seq aligner. Bioinformatics, 29(1):15–21.",
     "featurecounts":"Liao Y, et al. (2014). featureCounts: an efficient general purpose program for assigning sequence reads to genomic features. Bioinformatics, 30(7):923–930.",
     "samtools":     "Li H, et al. (2009). The Sequence Alignment/Map format and SAMtools. Bioinformatics, 25(16):2078–2079.",
+    "picard":       "Broad Institute. (2019). Picard Toolkit. GitHub repository. https://broadinstitute.github.io/picard/",
 }
 
 
@@ -355,6 +356,8 @@ def build_methods_md(config: dict, versions: dict, qc_summary: dict,
             "featurecounts_assignment_pct":   ("featureCounts assignment rate",     "%",  f"≥ {config.get('qc_thresholds', {}).get('min_assignment_rate', 60)}%"),
             "featurecounts_no_features_pct":  ("Reads with no feature overlap",     "%",  ""),
             "featurecounts_multimapping_pct": ("Multi-mapping reads",               "%",  ""),
+            "picard_dup_pct":                 ("Duplicate reads (Picard)",          "%",  "reference only"),
+            "fastqc_dup_pct":                 ("Duplicate sequences (FastQC)",      "%",  "reference only"),
         }
 
         qc_rows = []
@@ -368,6 +371,12 @@ def build_methods_md(config: dict, versions: dict, qc_summary: dict,
         p(f"*Metrics computed across {n_tot} samples. "
           f"Thresholds are defined in the project configuration file.*")
         blank()
+        if "picard_dup_pct" in qc_summary:
+            p(f"Duplicate reads were flagged (not removed) in the aligned BAM files with "
+              f"**Picard MarkDuplicates** (v{v.get('picard', 'N/A')}) to assess library complexity. "
+              f"Duplication rates are reported as a reference metric and were not used for "
+              f"sample pass/fail decisions.")
+            blank()
 
     # ── 6. Software Versions ───────────────────────────────────────────────
     h(2, "6. Software Versions")
@@ -378,6 +387,9 @@ def build_methods_md(config: dict, versions: dict, qc_summary: dict,
         ["STAR",          versions.get("star",          "N/A"), "Read alignment"],
         ["featureCounts", versions.get("featureCounts", versions.get("subread", "N/A")), "Gene expression quantification"],
         ["SAMtools",      versions.get("samtools",      "N/A"), "BAM file processing"],
+    ] + ([
+        ["Picard",        versions.get("picard",        "N/A"), "Duplicate read metrics (QC only)"],
+    ] if qc_summary and "picard_dup_pct" in qc_summary else []) + [
         ["Snakemake",     versions.get("snakemake-minimal", versions.get("snakemake", "N/A")), "Workflow management"],
     ])
     p(f"All tools were managed via conda (environment: `rna-seq-pipeline`). "
@@ -388,6 +400,8 @@ def build_methods_md(config: dict, versions: dict, qc_summary: dict,
     # ── 7. References ──────────────────────────────────────────────────────
     h(2, "7. References")
     for key, ref in REFERENCES.items():
+        if key == "picard" and not (qc_summary and "picard_dup_pct" in qc_summary):
+            continue
         li(ref)
     blank()
 
