@@ -272,6 +272,9 @@ class PipelineBridge:
         config['count_data_path'] = f"data/raw/{counts_path.name}"
         config['metadata_path'] = f"data/raw/{metadata_path.name}"
         config['output_dir'] = f"output/{self.project_id}"
+        # The catalog turns this path into genome_build / annotation_version for SeqViewer
+        if self.config.get('annotation_gtf'):
+            config['reference'] = {'annotation_gtf': self.config['annotation_gtf']}
 
         # Update DE analysis section
         if 'de_analysis' not in config:

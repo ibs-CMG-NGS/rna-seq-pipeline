@@ -1977,6 +1977,7 @@ def run_bridge(
                     "project_summary/counts/counts_matrix_clean.csv"
                 ),
                 "species": cfg.get("species"),
+                "annotation_gtf": cfg.get("annotation_gtf"),
             },
             assume_yes=True,
             exclude_samples=exclude_samples or [],
