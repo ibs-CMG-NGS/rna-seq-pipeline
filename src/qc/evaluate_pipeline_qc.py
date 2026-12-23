@@ -11,6 +11,13 @@ RNA-seq 파이프라인 종합 QC 평가 스크립트
   STAR unmapped too-short: WARN > 10%, FAIL > 15%
   STAR mismatch rate     : WARN > 1.5%, FAIL > 2%   (config: max_mismatch_rate)
   featureCounts assigned : WARN < 50%, FAIL < 30%   (config: min_assignment_rate)
+
+참고 지표 (판정에 쓰지 않음, JSON metrics 에만 넣음):
+  picard_dup_pct                : Picard MarkDuplicates 중복 read %
+  picard_estimated_library_size : Picard 추정 라이브러리 크기 (고유 분자 수, paired-end 만)
+  fastqc_dup_pct                : FastQC 중복 % (100 − Total Deduplicated Percentage, R1·R2 평균)
+RNA-seq 은 고발현 유전자 때문에 중복률이 원래 높아 절대 기준을 두지 않는다.
+같은 배치 샘플끼리 비교해 라이브러리 복잡도가 낮은 샘플을 찾는 데 쓴다.
 """
 
 import os
@@ -18,6 +25,7 @@ import re
 import sys
 import json
 import argparse
+import zipfile
 from pathlib import Path
 from typing import Dict, List, Optional
 
@@ -125,6 +133,78 @@ def parse_featurecounts_summary(summary_path: str) -> Optional[Dict]:
     return result
 
 
+def parse_picard_dup_metrics(metrics_path: Optional[str]) -> Optional[Dict]:
+    """Picard MarkDuplicates METRICS_FILE → {"dup_pct", "estimated_library_size"}.
+
+    library (read group) 가 여럿이면 read 수를 합쳐 중복률을 다시 계산하고 크기는 더한다
+    (Picard 와 같은 식: (UNPAIRED_DUP + 2·PAIR_DUP) / (UNPAIRED_EXAMINED + 2·PAIRS_EXAMINED)).
+    추정 라이브러리 크기는 paired-end 에서만 나오며, 없으면 None.
+    """
+    if not metrics_path or not os.path.exists(metrics_path):
+        return None
+    with open(metrics_path) as f:
+        lines = f.read().splitlines()
+    rows = []
+    for i, line in enumerate(lines):
+        if line.startswith("## METRICS CLASS"):
+            header = lines[i + 1].split("\t") if i + 1 < len(lines) else []
+            for row in lines[i + 2:]:
+                if not row.strip() or row.startswith("#"):
+                    break
+                rows.append(dict(zip(header, row.split("\t"))))
+            break
+    if not rows:
+        return None
+
+    def num(row, key):
+        try:
+            return float(row.get(key, ""))
+        except ValueError:
+            return None
+
+    examined = dups = 0.0
+    for r in rows:
+        examined += (num(r, "UNPAIRED_READS_EXAMINED") or 0) + 2 * (num(r, "READ_PAIRS_EXAMINED") or 0)
+        dups += (num(r, "UNPAIRED_READ_DUPLICATES") or 0) + 2 * (num(r, "READ_PAIR_DUPLICATES") or 0)
+    if examined > 0:
+        dup_pct = dups / examined * 100
+    else:
+        frac = num(rows[0], "PERCENT_DUPLICATION")
+        if frac is None:
+            return None
+        dup_pct = frac * 100
+    sizes = [s for s in (num(r, "ESTIMATED_LIBRARY_SIZE") for r in rows) if s is not None]
+    return {"dup_pct": dup_pct,
+            "estimated_library_size": int(sum(sizes)) if sizes else None}
+
+
+def parse_fastqc_dup_pct(zip_paths: List[str]) -> Optional[float]:
+    """FastQC zip 의 'Total Deduplicated Percentage' → 중복 % (100 − 값). 여러 read 면 평균.
+
+    FastQC 는 앞쪽 일부 서열로 추정한 read 서열 기준 값이라 Picard 보다 거칠다 (참고용).
+    """
+    vals = []
+    for zp in zip_paths:
+        if not zp or not os.path.exists(zp):
+            continue
+        try:
+            with zipfile.ZipFile(zp) as zf:
+                name = next((n for n in zf.namelist() if n.endswith("fastqc_data.txt")), None)
+                if name is None:
+                    continue
+                text = zf.read(name).decode("utf-8", errors="replace")
+        except zipfile.BadZipFile:
+            continue
+        for line in text.splitlines():
+            if line.startswith("#Total Deduplicated Percentage"):
+                try:
+                    vals.append(100.0 - float(line.split("\t")[1]))
+                except (IndexError, ValueError):
+                    pass
+                break
+    return sum(vals) / len(vals) if vals else None
+
+
 # ──────────────────────────────────────────────────────────────
 # 판정 함수
 # ──────────────────────────────────────────────────────────────
@@ -151,6 +231,8 @@ def evaluate_sample(
     star_data: Optional[Dict],
     fc_data: Optional[Dict],
     thresholds: Dict,
+    dup_data: Optional[Dict] = None,
+    fastqc_dup_pct: Optional[float] = None,
 ) -> Dict:
     issues = []
     warnings = []
@@ -269,6 +351,15 @@ def evaluate_sample(
     else:
         warnings.append("featureCounts 요약 없음")
 
+    # ── 4. Duplication (참고 지표 — 판정에 쓰지 않음) ─────────────
+    # RNA-seq 은 고발현 유전자 때문에 중복률이 원래 높아 절대 기준을 두지 않는다.
+    if dup_data:
+        metrics["picard_dup_pct"] = round(dup_data["dup_pct"], 2)
+        if dup_data.get("estimated_library_size") is not None:
+            metrics["picard_estimated_library_size"] = dup_data["estimated_library_size"]
+    if fastqc_dup_pct is not None:
+        metrics["fastqc_dup_pct"] = round(fastqc_dup_pct, 2)
+
     # ── 최종 판정 ──────────────────────────────────────────────
     if issues:
         status = "FAIL"
@@ -319,6 +410,8 @@ def generate_text_report(results: List[Dict], thresholds: Dict, output_path: str
     lines.append(f"  STAR 미매핑(short)    WARN > {thresholds['max_unmapped_short_warn']}%  FAIL > {thresholds['max_unmapped_short_fail']}%")
     lines.append(f"  STAR mismatch rate    WARN > {thresholds['max_mismatch_rate_warn']}%  FAIL > {thresholds['max_mismatch_rate_fail']}%")
     lines.append(f"  featureCounts 할당    WARN < {thresholds['min_assignment_rate_warn']}%  FAIL < {thresholds['min_assignment_rate_fail']}%")
+    if any("picard_dup_pct" in r["metrics"] or "fastqc_dup_pct" in r["metrics"] for r in results):
+        lines.append("  Duplication           참고 지표 (판정에 쓰지 않음 — 같은 배치 샘플끼리 비교)")
     lines.append("")
     lines.append("─" * 72)
 
@@ -353,6 +446,14 @@ def generate_text_report(results: List[Dict], thresholds: Dict, output_path: str
                 if isinstance(m.get('featurecounts_assignment_pct'), float)
                 else "     featureCounts 할당률  :    N/A"
             )
+            if isinstance(m.get("picard_dup_pct"), float):
+                size = m.get("picard_estimated_library_size")
+                lines.append(
+                    f"     Duplication (Picard)  : {m['picard_dup_pct']:>6.1f}%"
+                    + (f"  (추정 라이브러리 크기 {size:,})" if size else "")
+                )
+            if isinstance(m.get("fastqc_dup_pct"), float):
+                lines.append(f"     Duplication (FastQC)  : {m['fastqc_dup_pct']:>6.1f}%")
             if r["issues"]:
                 lines.append("     [문제]")
                 for iss in r["issues"]:
@@ -373,7 +474,7 @@ def generate_text_report(results: List[Dict], thresholds: Dict, output_path: str
 def print_summary(results: List[Dict]):
     print()
     print("=" * 72)
-    header = f"{'Sample':<20} {'Status':<6} {'Cutadapt%':>10} {'STAR_uniq%':>11} {'STAR_short%':>12} {'FC_assign%':>11}"
+    header = f"{'Sample':<20} {'Status':<6} {'Cutadapt%':>10} {'STAR_uniq%':>11} {'STAR_short%':>12} {'FC_assign%':>11} {'Dup%':>7}"
     print(header)
     print("-" * 72)
     for r in sorted(results, key=lambda x: (x["status"] != "FAIL", x["status"] != "WARN", x["sample"])):
@@ -383,7 +484,8 @@ def print_summary(results: List[Dict]):
         su   = f"{m['star_unique_mapped_pct']:>10.2f}%" if "star_unique_mapped_pct" in m else "        N/A"
         ss   = f"{m['star_unmapped_short_pct']:>11.2f}%" if "star_unmapped_short_pct" in m else "         N/A"
         fc   = f"{m['featurecounts_assignment_pct']:>10.1f}%" if "featurecounts_assignment_pct" in m else "        N/A"
-        print(f"{icon} {r['sample']:<18} {r['status']:<6} {ca} {su} {ss} {fc}")
+        dup  = f"{m['picard_dup_pct']:>6.1f}%" if "picard_dup_pct" in m else "    N/A"
+        print(f"{icon} {r['sample']:<18} {r['status']:<6} {ca} {su} {ss} {fc} {dup}")
     print("=" * 72)
     print()
 
@@ -392,14 +494,22 @@ def print_summary(results: List[Dict]):
 # Snakemake / CLI 진입점
 # ──────────────────────────────────────────────────────────────
 
-def _run(samples, logs_dir, aligned_dir, counts_summary_path, thresholds, output_txt, output_json):
+def _run(samples, logs_dir, aligned_dir, counts_summary_path, thresholds, output_txt, output_json,
+         qc_dir=None, picard_dir=None):
+    """qc_dir: FastQC zip 위치 ({sample}_{1,2}_fastqc.zip), picard_dir: MarkDuplicates 지표 위치.
+    둘 다 없으면 duplication 참고 지표를 넣지 않는다."""
     fc_data = parse_featurecounts_summary(counts_summary_path)
 
     results = []
     for sample in samples:
         cutadapt = parse_cutadapt_log(os.path.join(logs_dir, "cutadapt", f"{sample}.log"))
         star     = parse_star_log(os.path.join(aligned_dir, sample, "Log.final.out"))
-        result   = evaluate_sample(sample, cutadapt, star, fc_data, thresholds)
+        dup      = (parse_picard_dup_metrics(os.path.join(picard_dir, f"{sample}.markdup_metrics.txt"))
+                    if picard_dir else None)
+        fq_dup   = (parse_fastqc_dup_pct([os.path.join(qc_dir, f"{sample}_{r}_fastqc.zip") for r in (1, 2)])
+                    if qc_dir else None)
+        result   = evaluate_sample(sample, cutadapt, star, fc_data, thresholds,
+                                   dup_data=dup, fastqc_dup_pct=fq_dup)
         results.append(result)
         icon = STATUS_ICON[result["status"]]
         print(f"  {icon} {sample:<20} [{result['status']}]")
@@ -419,13 +529,16 @@ def _run(samples, logs_dir, aligned_dir, counts_summary_path, thresholds, output
 
 
 # ─── Snakemake script mode ────────────────────────────────────
-try:
+# (snakemake 가 script: 로 실행하면 전역에 snakemake 객체가 있다. import 만 하면 아무것도 안 함)
+if "snakemake" in globals():
     _samples   = list(snakemake.params.get("samples", []))
     _logs_dir  = snakemake.params.get("logs_dir")
     _aligned   = snakemake.params.get("aligned_dir")
     _summary   = str(snakemake.input.counts_summary)
     _out_txt   = str(snakemake.output.report)
     _out_json  = str(snakemake.output.json)
+    _qc_dir    = snakemake.params.get("qc_dir") or None
+    _picard    = snakemake.params.get("picard_dir") or None
 
     _cfg = snakemake.params.get("qc_thresholds", {})
     _thresholds = {**DEFAULT_THRESHOLDS}
@@ -442,9 +555,10 @@ try:
         _thresholds["max_mismatch_rate_fail"] = float(_cfg["max_mismatch_rate"])
 
     print("🔬 Pipeline QC 종합 평가 시작")
-    _run(_samples, _logs_dir, _aligned, _summary, _thresholds, _out_txt, _out_json)
+    _run(_samples, _logs_dir, _aligned, _summary, _thresholds, _out_txt, _out_json,
+         qc_dir=_qc_dir, picard_dir=_picard)
 
-except NameError:
+elif __name__ == "__main__":
     # ─── CLI mode ────────────────────────────────────────────
     def main():
         parser = argparse.ArgumentParser(description="RNA-seq Pipeline 종합 QC 평가")
@@ -455,6 +569,8 @@ except NameError:
         parser.add_argument("-o", "--output",     default="pipeline_qc_evaluation.txt")
         parser.add_argument("--json",             default=None)
         parser.add_argument("--config",           help="qc_thresholds JSON 파일 (선택)")
+        parser.add_argument("--qc-dir",           help="FastQC zip 폴더 (duplication 참고 지표, 선택)")
+        parser.add_argument("--picard-dir",       help="Picard MarkDuplicates 지표 폴더 (선택)")
         args = parser.parse_args()
 
         thresholds = {**DEFAULT_THRESHOLDS}
@@ -471,6 +587,8 @@ except NameError:
             thresholds,
             args.output,
             args.json,
+            qc_dir=args.qc_dir,
+            picard_dir=args.picard_dir,
         )
         sys.exit(1 if fail_count > 0 else 0)
 
