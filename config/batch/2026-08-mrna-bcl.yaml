@@ -1,0 +1,34 @@
+# Batch run for the six projects demultiplexed from 260812_A02094_0032_AHGJH7DMX2
+# Run: python scripts/batch_runner.py config/batch/2026-08-mrna-bcl.yaml [--dry-run] [--resume] [--cores 12]
+
+pipeline_root: /home/ngs/ngs-pipeline/rna-seq-pipeline
+
+# run_bridge: true on any project below requires this
+de_pipeline_dir: /home/ngs/ngs-pipeline/RNA-Seq_DE_GO_analysis
+
+cores: 12
+
+projects:
+  - project_id: 2026-03-ksi-mouse-rna
+    config_file: config/projects/2026-03-ksi-mouse-rna.yaml
+    run_bridge: true
+
+  - project_id: 2026-04-pym-mouse-rna
+    config_file: config/projects/2026-04-pym-mouse-rna.yaml
+    run_bridge: true
+
+  - project_id: 2026-05-ben-mouse-rna
+    config_file: config/projects/2026-05-ben-mouse-rna.yaml
+    run_bridge: true
+
+  - project_id: 2026-07-kmj-mouse-rna
+    config_file: config/projects/2026-07-kmj-mouse-rna.yaml
+    run_bridge: true
+
+  - project_id: 2026-07-kty-human-rna-grcm39-wrong-genome
+    config_file: config/projects/2026-07-kty-human-rna-grcm39-wrong-genome.yaml
+    run_bridge: true
+
+  - project_id: 2026-08-prajitha-mouse-rna
+    config_file: config/projects/2026-08-prajitha-mouse-rna.yaml
+    run_bridge: true

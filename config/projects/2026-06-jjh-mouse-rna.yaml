@@ -1,18 +1,18 @@
 project_id: 2026-06-jjh-mouse-rna
 project_name: Mouse JJH RNA-seq 2026
 pipeline_type: rna-seq
-data_dir: /media/ngs/MainStorage/ygkim/2026/00_RAWDATA/2026-06-jjh-mouse-rna-raw/X209SC26055197-Z01-F001/01.RawData/
+data_dir: /media/ngs/MainStorage/ygkim/2026/00_RAWDATA/2026-06-jjh-mouse-rna/X209SC26055197-Z01-F001/01.RawData/
 raw_data_subdir: ''
 use_sample_sheet: true
 sample_sheet: config/samples/2026-06-jjh-mouse-rna.tsv
 use_standard_structure: true
-base_results_dir: /media/ngs/MainStorage/ygkim/2026/results
-results_dir: /media/ngs/MainStorage/ygkim/2026/results/2026-06-jjh-mouse-rna
-logs_dir: /media/ngs/MainStorage/ygkim/2026/results/2026-06-jjh-mouse-rna/logs
-genome_dir: /media/ngs/MainStorage/reference/GRCm38
-genome_fasta: /media/ngs/MainStorage/reference/GRCm38/genome.fa
-annotation_gtf: /media/ngs/MainStorage/reference/GRCm38/genes.gtf
-star_index: /media/ngs/MainStorage/reference/GRCm38/Star_Index
+base_results_dir: /media/ngs/MainStorage/ygkim/2026/01_RESULTS
+results_dir: /media/ngs/MainStorage/ygkim/2026/01_RESULTS/2026-06-jjh-mouse-rna
+logs_dir: /media/ngs/MainStorage/ygkim/2026/01_RESULTS/2026-06-jjh-mouse-rna/logs_20260706
+genome_dir: /media/ngs/MainStorage/genome/mouse_GRCm38
+genome_fasta: /media/ngs/MainStorage/genome/mouse_GRCm38/genome.fa
+annotation_gtf: /media/ngs/MainStorage/genome/mouse_GRCm38/genes.gtf
+star_index: /media/ngs/MainStorage/genome/mouse_GRCm38/Star_Index
 species: mouse
 genome_build: GRCm38
 adapter_r1: AGATCGGAAGAGCACACGTCTGAACTCCAGTCA

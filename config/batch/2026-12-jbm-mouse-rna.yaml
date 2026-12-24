@@ -1,0 +1,13 @@
+# Single-project batch run for 2026-12-jbm-mouse-rna
+# Run: python scripts/batch_runner.py config/batch/2026-12-jbm-mouse-rna.yaml --cores 12
+
+pipeline_root: /home/ngs/ngs-pipeline/rna-seq-pipeline
+
+de_pipeline_dir: /home/ngs/ngs-pipeline/RNA-Seq_DE_GO_analysis
+
+cores: 12
+
+projects:
+  - project_id: 2026-12-jbm-mouse-rna
+    config_file: config/projects/2026-12-jbm-mouse-rna.yaml
+    run_bridge: true

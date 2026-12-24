@@ -1,0 +1,76 @@
+# 2026-08 Prajitha Mouse RNA-seq
+# WT vs MUT
+# Sequencing: 260812_A02094_0032_AHGJH7DMX2 (NovaSeq, TruSeq LT, PE101x101), demultiplexed into Sample_Project=2026-08-prajitha-mouse-rna
+# Species: mouse  Genome: GRCm39 (GENCODE vM34)
+
+project_id: 2026-08-prajitha-mouse-rna
+project_name: 2026-08 Prajitha Mouse RNA-seq
+pipeline_type: rna-seq
+data_dir: /media/ngs/MainStorage/ygkim/2026/00_RAWDATA/2026-08-prajitha-mouse-rna
+raw_data_subdir: ''
+use_sample_sheet: true
+sample_sheet: config/samples/2026-08-prajitha-mouse-rna.tsv
+use_standard_structure: true
+base_results_dir: /media/ngs/MainStorage/ygkim/2026/01_RESULTS
+results_dir: /media/ngs/MainStorage/ygkim/2026/01_RESULTS/2026-08-prajitha-mouse-rna
+logs_dir: /media/ngs/MainStorage/ygkim/2026/01_RESULTS/2026-08-prajitha-mouse-rna/logs
+
+genome_dir: /media/ngs/MainStorage/genome/mouse_GRCm39
+genome_fasta: /media/ngs/MainStorage/genome/mouse_GRCm39/GRCm39.primary_assembly.genome.fa
+annotation_gtf: /media/ngs/MainStorage/genome/mouse_GRCm39/gencode.vM34.primary_assembly.annotation.gtf
+star_index: /media/ngs/MainStorage/genome/mouse_GRCm39/Star_Index
+
+species: mouse
+genome_build: GRCm39
+annotation_source: GENCODE
+annotation_release: vM34
+
+adapter_r1: AGATCGGAAGAGCACACGTCTGAACTCCAGTCA
+adapter_r2: AGATCGGAAGAGCGTCGTGTAGGGAAAGAGTGT
+quality_cutoff: 20
+min_read_length: 20
+fastqc_threads: 2
+cutadapt_threads: 4
+star_threads: 8
+star_memory_gb: 35
+star_sort_memory_bytes: 30000000000
+gzipped_fastq: true
+star_params: "--outFilterMultimapNmax 20 --alignSJoverhangMin 8 --alignSJDBoverhangMin 1"
+
+library_prep: poly-A
+read_length: 101
+layout: paired
+
+featurecounts_threads: 8
+feature_type: exon
+attribute_type: gene_id
+strandedness: 2
+featurecounts_params: "--countReadPairs -B -C"
+
+generate_qc_report: true
+generate_multiqc: true
+qc_report_filename: qc_report.html
+qc_top_genes: 10
+
+fastqc_evaluation:
+  enabled: true
+  min_total_sequences: 5000000
+  min_gc_content: 40
+  max_gc_content: 55
+  min_median_quality: 28
+  min_lower_quartile: 20
+  min_q30_percentage: 75
+  max_n_content: 5.0
+  critical_n_content: 10.0
+  max_adapter_trimmed: 1.0
+  warn_adapter_raw: 10.0
+  evaluation_report: fastqc_evaluation.txt
+  evaluation_json: fastqc_evaluation.json
+
+qc_thresholds:
+  min_uniquely_mapped_pct: 70.0
+  min_assignment_rate: 60.0
+  max_mismatch_rate: 2.0
+
+threads: 8
+memory_gb: 64
