@@ -1,7 +1,0 @@
-sample_id	condition	replicate	fastq_r1	fastq_r2	library_prep	read_length	notes
-A-WT-01	WT	1	/media/ngs/MainStorage/ygkim/2026/00_RAWDATA/2026-07-kmj-mouse-rna/30/A-WT-01_S30_R1_001.fastq.gz	/media/ngs/MainStorage/ygkim/2026/00_RAWDATA/2026-07-kmj-mouse-rna/30/A-WT-01_S30_R2_001.fastq.gz	poly-A	101
-A-WT-02	WT	2	/media/ngs/MainStorage/ygkim/2026/00_RAWDATA/2026-07-kmj-mouse-rna/31/A-WT-02_S31_R1_001.fastq.gz	/media/ngs/MainStorage/ygkim/2026/00_RAWDATA/2026-07-kmj-mouse-rna/31/A-WT-02_S31_R2_001.fastq.gz	poly-A	101
-A-WT-03	WT	3	/media/ngs/MainStorage/ygkim/2026/00_RAWDATA/2026-07-kmj-mouse-rna/32/A-WT-03_S32_R1_001.fastq.gz	/media/ngs/MainStorage/ygkim/2026/00_RAWDATA/2026-07-kmj-mouse-rna/32/A-WT-03_S32_R2_001.fastq.gz	poly-A	101
-A-TG-01	TG	1	/media/ngs/MainStorage/ygkim/2026/00_RAWDATA/2026-07-kmj-mouse-rna/33/A-TG-01_S33_R1_001.fastq.gz	/media/ngs/MainStorage/ygkim/2026/00_RAWDATA/2026-07-kmj-mouse-rna/33/A-TG-01_S33_R2_001.fastq.gz	poly-A	101
-A-TG-02	TG	2	/media/ngs/MainStorage/ygkim/2026/00_RAWDATA/2026-07-kmj-mouse-rna/34/A-TG-02_S34_R1_001.fastq.gz	/media/ngs/MainStorage/ygkim/2026/00_RAWDATA/2026-07-kmj-mouse-rna/34/A-TG-02_S34_R2_001.fastq.gz	poly-A	101
-A-TG-03	TG	3	/media/ngs/MainStorage/ygkim/2026/00_RAWDATA/2026-07-kmj-mouse-rna/35/A-TG-03_S35_R1_001.fastq.gz	/media/ngs/MainStorage/ygkim/2026/00_RAWDATA/2026-07-kmj-mouse-rna/35/A-TG-03_S35_R2_001.fastq.gz	poly-A	101

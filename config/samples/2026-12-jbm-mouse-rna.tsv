@@ -1,9 +1,0 @@
-sample_id	condition	replicate	fastq_r1	fastq_r2	library_prep	read_length	notes
-KO1	KO	1	/media/ngs/MainStorage/ygkim/2026/00_RAWDATA/2026-12-jbm-mouse-rna/KO1/KO1.RNA.R1.fastq.gz	/media/ngs/MainStorage/ygkim/2026/00_RAWDATA/2026-12-jbm-mouse-rna/KO1/KO1.RNA.R2.fastq.gz	poly-A	151
-KO2	KO	2	/media/ngs/MainStorage/ygkim/2026/00_RAWDATA/2026-12-jbm-mouse-rna/KO2/KO2.RNA.R1.fastq.gz	/media/ngs/MainStorage/ygkim/2026/00_RAWDATA/2026-12-jbm-mouse-rna/KO2/KO2.RNA.R2.fastq.gz	poly-A	151
-KO3	KO	3	/media/ngs/MainStorage/ygkim/2026/00_RAWDATA/2026-12-jbm-mouse-rna/KO3/KO3.RNA.R1.fastq.gz	/media/ngs/MainStorage/ygkim/2026/00_RAWDATA/2026-12-jbm-mouse-rna/KO3/KO3.RNA.R2.fastq.gz	poly-A	151
-KO4	KO	4	/media/ngs/MainStorage/ygkim/2026/00_RAWDATA/2026-12-jbm-mouse-rna/KO4/KO4.RNA.R1.fastq.gz	/media/ngs/MainStorage/ygkim/2026/00_RAWDATA/2026-12-jbm-mouse-rna/KO4/KO4.RNA.R2.fastq.gz	poly-A	151
-WT1	WT	1	/media/ngs/MainStorage/ygkim/2026/00_RAWDATA/2026-12-jbm-mouse-rna/WT1/WT1.RNA.R1.fastq.gz	/media/ngs/MainStorage/ygkim/2026/00_RAWDATA/2026-12-jbm-mouse-rna/WT1/WT1.RNA.R2.fastq.gz	poly-A	151
-WT2	WT	2	/media/ngs/MainStorage/ygkim/2026/00_RAWDATA/2026-12-jbm-mouse-rna/WT2/WT2.RNA.R1.fastq.gz	/media/ngs/MainStorage/ygkim/2026/00_RAWDATA/2026-12-jbm-mouse-rna/WT2/WT2.RNA.R2.fastq.gz	poly-A	151
-WT3	WT	3	/media/ngs/MainStorage/ygkim/2026/00_RAWDATA/2026-12-jbm-mouse-rna/WT3/WT3.RNA.R1.fastq.gz	/media/ngs/MainStorage/ygkim/2026/00_RAWDATA/2026-12-jbm-mouse-rna/WT3/WT3.RNA.R2.fastq.gz	poly-A	151
-WT4	WT	4	/media/ngs/MainStorage/ygkim/2026/00_RAWDATA/2026-12-jbm-mouse-rna/WT4/WT4.RNA.R1.fastq.gz	/media/ngs/MainStorage/ygkim/2026/00_RAWDATA/2026-12-jbm-mouse-rna/WT4/WT4.RNA.R2.fastq.gz	poly-A	151
